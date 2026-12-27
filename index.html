@@ -1,1 +1,695 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlantBot</title>
+<style>
+:root{--bg:#f3f6f1;--card:#fff;--ink:#17261b;--mute:#5b6b5f;--line:#d7e0d5;--green:#1f7a4d;--soft:#e4f1e8;--warn:#fff4d6}
+@media (prefers-color-scheme:dark){:root{--bg:#101612;--card:#19221c;--ink:#e8f0e9;--mute:#9db0a2;--line:#2c3a30;--green:#4fbf85;--soft:#1f3327;--warn:#3a3017}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Segoe UI",Arial,sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{margin:8px 0;font-size:1.6rem;color:var(--green)}
+h2{margin:0 0 12px;font-size:1.1rem}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+button,.btn{font:inherit;cursor:pointer;border:1px solid var(--green);background:var(--green);color:var(--card);border-radius:10px;padding:10px 14px;display:inline-block}
+button.alt,.btn.alt{background:transparent;color:var(--green)}
+button:disabled{opacity:.45;cursor:default}
+input,select{font:inherit;width:100%;padding:9px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=checkbox]{width:auto}
+label{display:block;font-size:.9rem;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.stat{background:var(--soft);border-radius:10px;padding:10px}
+.stat b{display:block;font-size:1.3rem}
+.note{background:var(--warn);border-radius:10px;padding:10px;font-size:.9rem}
+.small{font-size:.9rem;color:var(--mute)}
+#preview{max-width:100%;max-height:260px;border-radius:10px;display:none}
+#status{min-height:1.5em;font-weight:600}
+pre{direction:ltr;text-align:left;background:var(--bg);padding:10px;border-radius:10px;overflow:auto;max-height:280px;font-size:.78rem}
+table{border-collapse:collapse;width:100%}td{border-bottom:1px solid var(--line);padding:6px 4px}
+summary{cursor:pointer;font-weight:600}
+.file{position:absolute;opacity:0;width:1px;height:1px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>PlantBot</h1><button class="alt" id="lang">English</button></header>
+<p data-t="intro"></p>
 
+<section>
+<h2 data-t="s1"></h2>
+<div class="row">
+<label class="btn"><span data-t="camera"></span><input class="file" type="file" accept="image/*" capture="environment" id="cam"></label>
+<label class="btn alt"><span data-t="upload"></span><input class="file" type="file" accept="image/*" id="up"></label>
+</div>
+<img id="preview" alt="">
+<div class="row"><button id="identify" disabled data-t="identify"></button></div>
+<details>
+<summary data-t="keyTitle"></summary>
+<p class="note" data-t="keyWarn"></p>
+<label><span data-t="key"></span><input id="key" type="password" autocomplete="off" dir="ltr"></label>
+<label><input type="checkbox" id="remember"> <span data-t="remember"></span></label>
+<label><span data-t="model"></span><input id="model" dir="ltr" value="gemini-3.8-flash"></label>
+</details>
+<p class="small" data-t="orPick"></p>
+<select id="plant"></select>
+</section>
+
+<section>
+<h2 data-t="s2"></h2>
+<p><strong id="name"></strong> <span class="small" id="freq"></span></p>
+<div class="grid">
+<div class="stat"><span data-t="range"></span><b id="vRange" dir="ltr"></b></div>
+<div class="stat"><span data-t="burst"></span><b id="vOn"></b></div>
+<div class="stat"><span data-t="soak"></span><b id="vRest"></b></div>
+<div class="stat">DRY / WET<b id="vAdc" dir="ltr"></b></div>
+</div>
+<div class="grid">
+<label><span data-t="pot"></span><input type="number" id="pot" value="1" min="0.1" max="20" step="0.1"></label>
+<label><span data-t="flow"></span><input type="number" id="flow" value="20" min="1" max="200" step="1"></label>
+</div>
+<details>
+<summary data-t="manual"></summary>
+<div class="grid">
+<label>DRY_THRESHOLD<input type="number" id="dry" min="1" max="4095"></label>
+<label>WET_THRESHOLD<input type="number" id="wet" min="0" max="4094"></label>
+<label>PUMP_ON_SECONDS<input type="number" id="on" min="1" max="15"></label>
+<label>PUMP_REST_SECONDS<input type="number" id="rest" min="1" max="600"></label>
+</div>
+</details>
+</section>
+
+<section>
+<h2 data-t="s3"></h2>
+<div class="row">
+<button id="ble" data-t="ble"></button>
+<button class="alt" id="usb" data-t="usb"></button>
+<button id="send" disabled data-t="send"></button>
+</div>
+<p id="status" role="status"></p>
+<p class="small" data-t="support"></p>
+<div class="stat"><span data-t="live"></span><b id="live">-</b></div>
+<details>
+<summary data-t="calTitle"></summary>
+<p class="small" data-t="calHelp"></p>
+<div class="grid">
+<label><span data-t="dryRaw"></span><input type="number" id="dryRaw" value="3200" min="0" max="4095"></label>
+<label><span data-t="wetRaw"></span><input type="number" id="wetRaw" value="1200" min="0" max="4095"></label>
+</div>
+<div class="row"><button class="alt" id="setDry" data-t="setDry"></button><button class="alt" id="setWet" data-t="setWet"></button></div>
+</details>
+</section>
+
+<section>
+<h2 data-t="s4"></h2>
+<p class="small" data-t="codeHelp"></p>
+<div class="row"><button id="copy" data-t="copy"></button><button class="alt" id="download" data-t="download"></button></div>
+<details><summary>main.py</summary><pre id="code"></pre></details>
+</section>
+
+<section>
+<h2 data-t="s5"></h2>
+<table dir="ltr">
+<tr><td>Controller</td><td>ESP32, MicroPython</td></tr>
+<tr><td>L298N, channel B</td><td>ENB 27, IN3 26, IN4 25</td></tr>
+<tr><td>Soil sensor (ADC)</td><td>GPIO 33, ATTN_11DB</td></tr>
+<tr><td>RGB LED</td><td>G 17, B 18, R 19</td></tr>
+</table>
+<p data-t="leds"></p>
+<h2 data-t="fix"></h2>
+<ul id="trouble"></ul>
+</section>
+</main>
+
+<script type="text/plain" id="fw">from machine import ADC, Pin
+import time
+import sys
+import select
+import json
+import struct
+import bluetooth
+
+# --- חיבורי חומרה (ערוץ B ב-L298N: ENB=27, IN3=26, IN4=25) ---
+rgb_g = Pin(17, Pin.OUT)
+rgb_b = Pin(18, Pin.OUT)
+rgb_r = Pin(19, Pin.OUT)
+
+moisture_adc = ADC(Pin(33))
+moisture_adc.atten(ADC.ATTN_11DB)
+
+pump_enb = Pin(27, Pin.OUT)
+in3 = Pin(26, Pin.OUT)
+in4 = Pin(25, Pin.OUT)
+
+# --- הגדרות (האתר ממלא את הערכים בקטע הזה) ---
+# <CONFIG>
+PLANT_NAME = "default"
+DRY_THRESHOLD = 2600
+WET_THRESHOLD = 1500
+PUMP_ON_SECONDS = 6
+PUMP_REST_SECONDS = 3
+# </CONFIG>
+LOOP_SLEEP_SECONDS = 1
+
+# בטיחות: אחרי כל כך הרבה מחזורי השקיה בלי להגיע ל-WET עוצרים
+MAX_BURSTS = 10
+
+CONFIG_FILE = "config.json"
+# הגדרות שמורות תקפות רק לאותה גרסה של main.py
+BASE = [DRY_THRESHOLD, WET_THRESHOLD, PUMP_ON_SECONDS, PUMP_REST_SECONDS]
+
+watering = False
+fault = False
+bursts = 0
+last_toggle = time.ticks_ms()
+
+
+def set_rgb(r, g, b):
+    rgb_r.value(1 if r else 0)
+    rgb_g.value(1 if g else 0)
+    rgb_b.value(1 if b else 0)
+
+
+def pump_on():
+    in3.value(0)
+    in4.value(1)
+    pump_enb.value(1)
+
+
+def pump_off():
+    pump_enb.value(0)
+    in3.value(0)
+    in4.value(0)
+
+
+def read_moisture():
+    samples = []
+    for _ in range(7):
+        try:
+            samples.append(moisture_adc.read())
+        except Exception:
+            pass
+        time.sleep_ms(10)
+    if not samples:
+        return None
+    samples.sort()
+    return samples[len(samples) // 2]
+
+
+# --- קבלת הגדרות מהאתר ---
+def apply_config(c):
+    global PLANT_NAME, DRY_THRESHOLD, WET_THRESHOLD
+    global PUMP_ON_SECONDS, PUMP_REST_SECONDS, watering, fault, bursts
+    dry = int(c["dry"])
+    wet = int(c["wet"])
+    on = int(c["on"])
+    rest = int(c["rest"])
+    if not (0 <= wet < dry <= 4095 and 1 <= on <= 15 and 1 <= rest <= 600):
+        raise ValueError("value out of range")
+    PLANT_NAME = str(c.get("name", "plant"))[:30]
+    DRY_THRESHOLD, WET_THRESHOLD = dry, wet
+    PUMP_ON_SECONDS, PUMP_REST_SECONDS = on, rest
+    pump_off()
+    watering = False
+    fault = False
+    bursts = 0
+
+
+def handle_line(line, reply):
+    if not line.startswith("CFG "):
+        return
+    try:
+        c = json.loads(line[4:])
+        apply_config(c)
+    except Exception as e:
+        print("Bad config:", e)
+        reply("ERR")
+        return
+    try:
+        with open(CONFIG_FILE, "w") as f:
+            json.dump({"base": BASE, "cfg": c}, f)
+    except Exception as e:
+        print("Save error:", e)
+        reply("ERR SAVE")
+        return
+    print("New config for", PLANT_NAME)
+    reply("OK")
+
+
+def load_config():
+    try:
+        with open(CONFIG_FILE) as f:
+            saved = json.load(f)
+        if saved["base"] == BASE:
+            apply_config(saved["cfg"])
+    except (OSError, ValueError, KeyError):
+        pass
+
+
+# --- USB ---
+usb_poll = select.poll()
+usb_poll.register(sys.stdin, select.POLLIN)
+usb_buf = ""
+
+
+def usb_reply(text):
+    print(text)
+
+
+def check_usb():
+    global usb_buf
+    while usb_poll.poll(0):
+        ch = sys.stdin.read(1)
+        if ch in ("\n", "\r"):
+            if usb_buf:
+                handle_line(usb_buf, usb_reply)
+            usb_buf = ""
+        elif len(usb_buf) < 300:
+            usb_buf += ch
+
+
+# --- Bluetooth (Nordic UART Service) ---
+_UART_UUID = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
+_UART_TX = (bluetooth.UUID("6E400003-B5A3-F393-E0A9-E50E24DCCA9E"), 0x0010)  # notify
+_UART_RX = (bluetooth.UUID("6E400002-B5A3-F393-E0A9-E50E24DCCA9E"), 0x0008)  # write
+BLE_NAME = b"PlantBot"
+
+ble = bluetooth.BLE()
+ble.active(True)
+ble_connections = set()
+ble_buf = bytearray()
+
+
+def advertise():
+    payload = b"\x02\x01\x06" + struct.pack("BB", len(BLE_NAME) + 1, 0x09) + BLE_NAME
+    ble.gap_advertise(500000, adv_data=payload)
+
+
+def ble_irq(event, data):
+    global ble_buf
+    if event == 1:  # connect
+        ble_connections.add(data[0])
+    elif event == 2:  # disconnect
+        ble_connections.discard(data[0])
+        ble_buf = bytearray()
+        advertise()
+    elif event == 3 and data[1] == rx_handle:  # write
+        ble_buf += ble.gatts_read(rx_handle)
+
+
+ble.irq(ble_irq)
+((tx_handle, rx_handle),) = ble.gatts_register_services(((_UART_UUID, (_UART_TX, _UART_RX)),))
+ble.gatts_set_buffer(rx_handle, 512, True)
+advertise()
+
+
+def ble_reply(text):
+    for conn in list(ble_connections):
+        try:
+            ble.gatts_notify(conn, tx_handle, text + "\n")
+        except OSError:
+            pass
+
+
+def check_ble():
+    global ble_buf
+    while b"\n" in ble_buf:
+        end = ble_buf.find(b"\n")
+        line = bytes(ble_buf[:end])
+        ble_buf = ble_buf[end + 1:]
+        try:
+            handle_line(line.decode().strip(), ble_reply)
+        except UnicodeError:
+            ble_reply("ERR")
+    if len(ble_buf) > 300:
+        ble_buf = bytearray()
+
+
+def wait(seconds):
+    for _ in range(int(seconds * 10)):
+        check_usb()
+        check_ble()
+        time.sleep_ms(100)
+
+
+def step():
+    global watering, fault, bursts, last_toggle
+    val = read_moisture()
+    now = time.ticks_ms()
+
+    if val is None:
+        pump_off()
+        print("ADC read error")
+        set_rgb(1, 0, 1)
+        return
+
+    ble_reply("V:%d" % val)
+
+    # קריאה בקצה הטווח = כנראה חיישן מנותק
+    if val <= 50 or val >= 4090:
+        pump_off()
+        watering = False
+        set_rgb(1, 0, 1)
+        print("ADC:", val, "check sensor wiring")
+        return
+
+    if fault:
+        pump_off()
+        set_rgb(1, 0, 1)
+
+    elif not watering and val >= DRY_THRESHOLD:
+        watering = True
+        bursts = 1
+        last_toggle = now
+        pump_on()
+        set_rgb(1, 0, 0)
+
+    elif watering and val <= WET_THRESHOLD:
+        watering = False
+        last_toggle = now
+        pump_off()
+        set_rgb(0, 1, 0)
+
+    elif watering:
+        elapsed_s = time.ticks_diff(now, last_toggle) / 1000
+        if elapsed_s < PUMP_ON_SECONDS:
+            pump_on()
+            set_rgb(1, 0, 0)
+        elif elapsed_s < PUMP_ON_SECONDS + PUMP_REST_SECONDS:
+            pump_off()
+            set_rgb(1, 1, 0)
+        elif bursts >= MAX_BURSTS:
+            fault = True
+            watering = False
+            pump_off()
+            set_rgb(1, 0, 1)
+        else:
+            bursts += 1
+            last_toggle = now
+            pump_on()
+            set_rgb(1, 0, 0)
+
+    else:
+        pump_off()
+        set_rgb(1, 1, 0)
+
+    print("ADC:", val, "watering:", watering, "DRY:", DRY_THRESHOLD,
+          "WET:", WET_THRESHOLD, "fault:", fault)
+
+
+pump_off()
+set_rgb(0, 0, 0)
+load_config()
+
+try:
+    while True:
+        try:
+            step()
+            # בזמן שאיבה בודקים כל חצי שנייה, כדי לעצור בזמן
+            wait(0.5 if watering else LOOP_SLEEP_SECONDS)
+        except Exception as e:
+            pump_off()
+            print("Loop error:", e)
+            set_rgb(1, 0, 1)
+            time.sleep(LOOP_SLEEP_SECONDS)
+finally:
+    pump_off()
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const T = {
+he:{intro:"צלמו את הצמח או בחרו אותו מהרשימה, ושלחו את הגדרות ההשקיה למכשיר שעל העציץ.",
+s1:"1. איזה צמח?",camera:"צילום",upload:"העלאת תמונה",identify:"זיהוי הצמח בעזרת AI",keyTitle:"הגדרות AI (רשות)",
+keyWarn:"תנאי Gemini API מחייבים גיל 18 ומעלה, ואוסרים שימוש באתר שצפוי שקטינים ישתמשו בו. בלי מפתח אפשר לבחור צמח מהרשימה. לעולם אל תכתבו מפתח בתוך הקוד או ב-GitHub. התמונה נשלחת ל-Google.",
+key:"מפתח Gemini API",remember:"לזכור את המפתח בדפדפן הזה (לא במחשב משותף)",model:"שם המודל",orPick:"או בחרו מהרשימה (עובד בלי מפתח):",choose:"בחרו צמח",
+s2:"2. תוכנית ההשקיה",range:"טווח לחות",burst:"זמן שאיבה",soak:"המתנה בין שאיבות",sec:"שניות",pot:"נפח העציץ (ליטר)",flow:"ספיקת המשאבה (מ\"ל לשנייה)",manual:"עריכה ידנית",
+s3:"3. שליחה למכשיר",ble:"חיבור Bluetooth",usb:"חיבור USB",send:"שליחה למכשיר",support:"Bluetooth: Chrome או Edge באנדרואיד ובמחשב. USB: Chrome או Edge במחשב (סגרו קודם את Thonny). אייפון אינו נתמך.",
+live:"קריאת החיישן כעת",calTitle:"כיול החיישן (חשוב)",calHelp:"התחברו למכשיר. כשהחיישן יבש באוויר לחצו \"שמירה כיבש\". כשהוא בכוס מים (רק עד הקו, בלי להרטיב את האלקטרוניקה) לחצו \"שמירה כרטוב\".",dryRaw:"ערך ביבש (0%)",wetRaw:"ערך במים (100%)",setDry:"שמירה כיבש",setWet:"שמירה כרטוב",
+s4:"קוד המכשיר",codeHelp:"פעם אחת: שמרו את הקובץ על ה-ESP32 בשם main.py בעזרת Thonny. אחר כך שולחים הגדרות מהאתר בלי להעלות קוד שוב.",copy:"העתקה",download:"הורדת main.py",
+s5:"חומרה",leds:"נורה: אדום = שואב, צהוב = ממתין, ירוק = הגיע ללחות הרצויה, סגול = תקלה (חיישן, או 10 שאיבות בלי שהאדמה נרטבה).",fix:"המשאבה חלשה או רועשת?",
+trouble:["רעש בלי מים: אוויר במשאבה או בצינור. הטביעו את הכניסה במים (אם המשאבה טבולה, את כולה) ואל תריצו על יבש.","זרימה חלשה: בדקו כיפוף בצינור, לכלוך בפתח, ואת המדחף.","נעצרת או מאתחלת את הבקר: מדדו את מתח המשאבה בזמן עבודה. L298N מפיל בערך 2 וולט, ודרוש ספק שמספיק לזרם המשאבה.","להפעלה דיגיטלית הסירו את הג'מפר מ-ENB וחברו ל-GPIO 27. חברו אדמה משותפת לספק, ל-L298N ול-ESP32.","בדיקה: חברו את המשאבה ישירות לספק במתח הנקוב שלה. אם היא עדיין חלשה, הבעיה במשאבה."],
+busy:"מזהה...",noKey:"אין מפתח. הזינו מפתח או בחרו צמח מהרשימה.",notPlant:"לא זוהה צמח בתמונה. נסו תמונה אחרת.",aiErr:"הזיהוי נכשל: ",found:"זוהה. בדקו שהשם נכון לפני השליחה.",unsure:"הזיהוי לא בטוח. בדקו את השם, או בחרו מהרשימה.",
+connected:"מחובר",gone:"החיבור נותק",connErr:"החיבור נכשל: ",unsupported:"הדפדפן הזה לא תומך בחיבור כזה.",sending:"שולח...",sent:"המכשיר אישר וקיבל את ההגדרות.",noAck:"המכשיר לא אישר. בדקו ש-main.py החדש רץ ונסו שוב.",rejected:"המכשיר דחה את הערכים.",invalid:"ערכים לא תקינים: DRY חייב להיות גדול מ-WET, זמן שאיבה 1 עד 15, המתנה 1 עד 600.",badCal:"בכיול, הערך ביבש חייב להיות גדול מהערך במים.",noLive:"אין עדיין קריאה מהחיישן.",copied:"הועתק",copyErr:"ההעתקה נכשלה. השתמשו בהורדה."},
+en:{intro:"Photograph your plant or pick it from the list, then send the watering settings to the device on the pot.",
+s1:"1. Which plant?",camera:"Take photo",upload:"Upload image",identify:"Identify plant with AI",keyTitle:"AI settings (optional)",
+keyWarn:"The Gemini API terms require users to be 18 or older and forbid use in a site likely to be accessed by minors. Without a key, pick a plant from the list. Never put a key in the code or on GitHub. The photo is sent to Google.",
+key:"Gemini API key",remember:"Remember key in this browser (not on shared computers)",model:"Model name",orPick:"Or pick from the list (works without a key):",choose:"Choose a plant",
+s2:"2. Watering plan",range:"Moisture range",burst:"Pump time",soak:"Wait between bursts",sec:"s",pot:"Pot size (liters)",flow:"Pump flow (ml per second)",manual:"Edit manually",
+s3:"3. Send to the device",ble:"Connect Bluetooth",usb:"Connect USB",send:"Send to device",support:"Bluetooth: Chrome or Edge on Android and computers. USB: Chrome or Edge on a computer (close Thonny first). iPhone is not supported.",
+live:"Current sensor reading",calTitle:"Sensor calibration (important)",calHelp:"Connect to the device. With the sensor dry in air press \"Save as dry\". With it in a glass of water (only up to the line, keep the electronics dry) press \"Save as wet\".",dryRaw:"Dry value (0%)",wetRaw:"Water value (100%)",setDry:"Save as dry",setWet:"Save as wet",
+s4:"Device code",codeHelp:"Once: save this file to the ESP32 as main.py using Thonny. After that, send settings from the site without uploading code again.",copy:"Copy",download:"Download main.py",
+s5:"Hardware",leds:"LED: red = pumping, yellow = waiting, green = target reached, magenta = fault (sensor, or 10 bursts without the soil getting wet).",fix:"Weak or noisy pump?",
+trouble:["Noise but no water: air in the pump or tube. Submerge the inlet (the whole pump if submersible) and never run it dry.","Weak flow: check for a kinked tube, dirt in the inlet, and the impeller.","Stops or resets the board: measure pump voltage while running. The L298N drops about 2 V, and the supply must cover the pump current.","For on/off control remove the ENB jumper and wire ENB to GPIO 27. Join the grounds of supply, L298N and ESP32.","Test: connect the pump straight to a supply at its rated voltage. If still weak, the pump is the problem."],
+busy:"Identifying...",noKey:"No key. Enter one or pick a plant from the list.",notPlant:"No plant found in the photo. Try another.",aiErr:"Identification failed: ",found:"Identified. Check the name before sending.",unsure:"Not sure about this one. Check the name or pick from the list.",
+connected:"Connected",gone:"Disconnected",connErr:"Connection failed: ",unsupported:"This browser does not support that connection.",sending:"Sending...",sent:"The device confirmed the new settings.",noAck:"No confirmation. Check the new main.py is running and try again.",rejected:"The device rejected the values.",invalid:"Invalid values: DRY must be above WET, pump time 1 to 15, wait 1 to 600.",badCal:"Calibration: the dry value must be higher than the water value.",noLive:"No sensor reading yet.",copied:"Copied",copyErr:"Copy failed. Use download."}
+};
+
+// Starting estimates, not measured data. [en, he, low %, high %, ml per liter of pot, rest s, en freq, he freq]
+const DRYF = ["Let soil dry out; every 2-3 weeks","לתת לאדמה להתייבש; כל 2-3 שבועות"],
+      MIDF = ["When the top soil is dry; about weekly","כשהשכבה העליונה יבשה; בערך פעם בשבוע"],
+      WETF = ["Keep evenly moist; every 1-3 days","לשמור על לחות אחידה; כל 1-3 ימים"];
+const PLANTS = [
+ ["Cactus","קקטוס",10,30,20,60,...DRYF],["Aloe vera","אלוורה",15,35,25,60,...DRYF],["Succulent","סוקולנט",12,32,20,60,...DRYF],
+ ["Snake plant","סנסיווריה",15,35,25,60,...DRYF],["ZZ plant","זמיה",18,38,25,60,...DRYF],
+ ["Pothos","פוטוס",35,60,40,45,...MIDF],["Monstera","מונסטרה",35,60,45,45,...MIDF],["Spider plant","ירקה (כלורופיטום)",35,60,40,45,...MIDF],
+ ["Rosemary","רוזמרין",25,45,30,45,...MIDF],["Geranium","גרניום",30,55,35,45,...MIDF],["Orchid","סחלב",30,50,25,60,...MIDF],
+ ["Basil","בזיליקום",45,70,50,30,...WETF],["Mint","נענע",50,75,55,30,...WETF],["Parsley","פטרוזיליה",45,70,50,30,...WETF],
+ ["Tomato","עגבנייה",45,70,60,30,...WETF],["Peace lily","ספטיפיליום",50,70,50,30,...WETF],["Fern","שרך",55,75,45,30,...WETF]
+];
+
+let lang = "he", plan = null, link = null, liveVal = null, waiting = null, photo = null;
+const t = k => T[lang][k];
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const say = msg => { $("status").textContent = msg; };
+const num = id => Math.round(Number($(id).value));
+
+function render(){
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "he" ? "rtl" : "ltr";
+  $("lang").textContent = lang === "he" ? "English" : "עברית";
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+  $("trouble").replaceChildren(...t("trouble").map(s => Object.assign(document.createElement("li"), {textContent:s})));
+  const sel = $("plant"), was = sel.value;
+  sel.replaceChildren(new Option(t("choose"), ""), ...PLANTS.map((p,i) => new Option(`${p[1]} / ${p[0]}`, i)));
+  sel.value = was;
+  say("");
+  show();
+}
+
+// Turns the plant's moisture percentages into ADC values and pump time
+function compute(){
+  if(!plan) return show();
+  const d = num("dryRaw"), w = num("wetRaw");
+  if(!(d > w)){ say(t("badCal")); $("dry").value = $("wet").value = ""; return show(); }
+  const raw = pct => Math.round(d - pct / 100 * (d - w));
+  const ml = plan.mlPerL * clamp(Number($("pot").value) || 1, .1, 20);
+  $("dry").value = raw(plan.low);
+  $("wet").value = raw(plan.high);
+  $("on").value = clamp(Math.round(ml / clamp(Number($("flow").value) || 20, 1, 200)), 1, 15);
+  $("rest").value = plan.rest;
+  show();
+}
+
+function settings(){
+  if(["dry","wet","on","rest"].some(id => $(id).value === "")) return null;
+  const c = {name:(plan ? plan.en : "custom").replace(/[^A-Za-z0-9 ]/g,"").slice(0,30) || "plant",
+             dry:num("dry"), wet:num("wet"), on:num("on"), rest:num("rest")};
+  return c.wet >= 0 && c.wet < c.dry && c.dry <= 4095 && c.on >= 1 && c.on <= 15 && c.rest >= 1 && c.rest <= 600 ? c : null;
+}
+
+function firmware(){
+  const c = settings();
+  const src = $("fw").textContent;
+  if(!c) return src;
+  const block = `# <CONFIG>\nPLANT_NAME = ${JSON.stringify(c.name)}\nDRY_THRESHOLD = ${c.dry}\nWET_THRESHOLD = ${c.wet}\nPUMP_ON_SECONDS = ${c.on}\nPUMP_REST_SECONDS = ${c.rest}\n# </CONFIG>`;
+  return src.replace(/# <CONFIG>[\s\S]*?# <\/CONFIG>/, () => block);
+}
+
+function show(){
+  const c = settings();
+  $("name").textContent = plan ? (lang === "he" ? `${plan.he} (${plan.en})` : plan.en) : t("choose");
+  $("freq").textContent = plan ? (lang === "he" ? plan.freqHe : plan.freqEn) : "";
+  $("vRange").textContent = plan ? `${plan.low}-${plan.high}%` : "-";
+  $("vOn").textContent = c ? `${c.on} ${t("sec")}` : "-";
+  $("vRest").textContent = c ? `${c.rest} ${t("sec")}` : "-";
+  $("vAdc").textContent = c ? `${c.dry} / ${c.wet}` : "-";
+  $("code").textContent = firmware();
+  $("send").disabled = !(c && link);
+}
+
+$("plant").onchange = e => {
+  const p = PLANTS[e.target.value];
+  plan = p ? {en:p[0], he:p[1], low:p[2], high:p[3], mlPerL:p[4], rest:p[5], freqEn:p[6], freqHe:p[7]} : null;
+  if(!plan) ["dry","wet","on","rest"].forEach(id => $(id).value = "");
+  say("");
+  compute();
+};
+
+// ---- Photo and Gemini ----
+async function loadPhoto(e){
+  const file = e.target.files[0];
+  e.target.value = "";
+  if(!file) return;
+  try{
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+    const cv = Object.assign(document.createElement("canvas"), {width:Math.round(bmp.width*k), height:Math.round(bmp.height*k)});
+    cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+    const url = cv.toDataURL("image/jpeg", .85);
+    photo = url.split(",")[1];
+    $("preview").src = url;
+    $("preview").style.display = "block";
+    $("identify").disabled = false;
+  }catch(err){ say(t("aiErr") + err.message); }
+}
+$("cam").onchange = $("up").onchange = loadPhoto;
+
+const PROMPT = `Identify the potted plant in the photo and suggest settings for an automatic drip watering system.
+Reply with JSON only:
+{"is_plant":true,"confidence":0.0,"name_en":"","name_he":"","low_pct":0,"high_pct":0,"water_ml_per_liter":0,"rest_seconds":0,"frequency_en":"","frequency_he":""}
+low_pct: soil moisture (0 = dry air, 100 = water) below which watering starts. high_pct: moisture at which it stops.
+water_ml_per_liter: water per single burst per liter of pot volume (15 to 80). rest_seconds: soak time between bursts (20 to 90).`;
+
+$("identify").onclick = async () => {
+  const key = $("key").value.trim();
+  if(!key) return say(t("noKey"));
+  $("identify").disabled = true;
+  say(t("busy"));
+  // Drop the old plan so a failed identification cannot send the previous plant
+  plan = null; $("plant").value = "";
+  ["dry","wet","on","rest"].forEach(id => $(id).value = "");
+  show();
+  try{
+    const model = encodeURIComponent($("model").value.trim());
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method:"POST",
+      headers:{"Content-Type":"application/json","x-goog-api-key":key},
+      body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:"image/jpeg",data:photo}},{text:PROMPT}]}],
+                           generationConfig:{responseMimeType:"application/json"}})
+    });
+    const body = await res.json();
+    if(!res.ok) throw new Error(body.error?.message || res.status);
+    const text = (body.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("");
+    const a = JSON.parse(text);
+    if(!a.is_plant) return say(t("notPlant"));
+    const n = (v, lo, hi) => { if(!Number.isFinite(Number(v))) throw new Error("bad AI answer"); return Math.round(clamp(Number(v), lo, hi)); };
+    const low = n(a.low_pct, 5, 80);
+    plan = {en:String(a.name_en).slice(0,60), he:String(a.name_he || a.name_en).slice(0,60), low, high:n(a.high_pct, low+10, 90),
+            mlPerL:n(a.water_ml_per_liter, 15, 80), rest:n(a.rest_seconds, 20, 90),
+            freqEn:String(a.frequency_en || "").slice(0,120), freqHe:String(a.frequency_he || "").slice(0,120)};
+    say(t(Number(a.confidence) >= .6 ? "found" : "unsure"));
+    compute();
+  }catch(err){ say(t("aiErr") + err.message); }
+  finally{ $("identify").disabled = false; }
+};
+
+function store(k, v){ try{ v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} }
+function read(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+const saveKey = () => store("key", $("remember").checked ? $("key").value.trim() : null);
+$("key").onchange = $("remember").onchange = saveKey;
+
+// ---- Device connection ----
+function onLine(line){
+  line = line.trim();
+  const m = line.match(/^(?:V:|ADC: )(\d+)/);
+  if(m){ liveVal = Number(m[1]); $("live").textContent = liveVal; }
+  else if(waiting && (line === "OK" || line.startsWith("ERR"))) waiting(line);
+}
+function lineReader(){
+  let buf = "";
+  return chunk => { buf += chunk; const parts = buf.split("\n"); buf = parts.pop(); parts.forEach(onLine); };
+}
+function dropped(){ link = null; liveVal = null; $("live").textContent = "-"; say(t("gone")); show(); }
+
+async function closeLink(){
+  const old = link; link = null;
+  if(old) try{ await old.close(); }catch(e){}
+}
+
+$("ble").onclick = async () => {
+  if(!navigator.bluetooth) return say(t("unsupported"));
+  const svc = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+  try{
+    const dev = await navigator.bluetooth.requestDevice({filters:[{namePrefix:"PlantBot"}], optionalServices:[svc]});
+    await closeLink();
+    const s = await (await dev.gatt.connect()).getPrimaryService(svc);
+    const rx = await s.getCharacteristic("6e400002-b5a3-f393-e0a9-e50e24dcca9e");
+    const tx = await s.getCharacteristic("6e400003-b5a3-f393-e0a9-e50e24dcca9e");
+    const feed = lineReader(), dec = new TextDecoder();
+    await tx.startNotifications();
+    tx.addEventListener("characteristicvaluechanged", e => feed(dec.decode(e.target.value)));
+    const conn = {
+      write:async str => { const b = new TextEncoder().encode(str); for(let i=0;i<b.length;i+=20) await rx.writeValueWithResponse(b.slice(i,i+20)); },
+      close:async () => { dev.removeEventListener("gattserverdisconnected", lost); dev.gatt.disconnect(); }
+    };
+    const lost = () => { if(link === conn) dropped(); };
+    dev.addEventListener("gattserverdisconnected", lost);
+    link = conn; say(t("connected")); show();
+  }catch(err){ say(t("connErr") + err.message); }
+};
+
+$("usb").onclick = async () => {
+  if(!navigator.serial) return say(t("unsupported"));
+  try{
+    const port = await navigator.serial.requestPort();
+    await closeLink();
+    await port.open({baudRate:115200});
+    // Keep DTR/RTS low so opening the port does not hold the ESP32 in reset
+    try{ await port.setSignals({dataTerminalReady:false, requestToSend:false}); }catch(e){}
+    const reader = port.readable.getReader();
+    const enc = new TextEncoder();
+    const conn = {
+      write:async str => { const w = port.writable.getWriter(); try{ await w.write(enc.encode(str)); } finally{ w.releaseLock(); } },
+      close:async () => { await reader.cancel(); reader.releaseLock(); await port.close(); }
+    };
+    link = conn;
+    (async () => {
+      const feed = lineReader(), dec = new TextDecoder();
+      try{ for(;;){ const {value, done} = await reader.read(); if(done) break; feed(dec.decode(value, {stream:true})); } }
+      catch(e){}
+      if(link === conn){ try{ reader.releaseLock(); await port.close(); }catch(e){} dropped(); }
+    })();
+    say(t("connected")); show();
+  }catch(err){ say(t("connErr") + err.message); }
+};
+
+$("send").onclick = async () => {
+  const c = settings();
+  if(!c) return say(t("invalid"));
+  $("send").disabled = true;
+  say(t("sending"));
+  try{
+    const answer = new Promise(resolve => { const timer = setTimeout(() => resolve(null), 6000); waiting = v => { clearTimeout(timer); resolve(v); }; });
+    // Leading newline clears any half-received line on the device
+    await link.write("\nCFG " + JSON.stringify(c) + "\n");
+    const a = await answer;
+    say(t(a === "OK" ? "sent" : a ? "rejected" : "noAck"));
+  }catch(err){ say(t("connErr") + err.message); }
+  finally{ waiting = null; $("send").disabled = !(link && settings()); }
+};
+
+// ---- Inputs and code export ----
+["pot","flow","dryRaw","wetRaw"].forEach(id => $(id).onchange = () => { store(id, $(id).value); say(""); compute(); });
+["dry","wet","on","rest"].forEach(id => $(id).oninput = () => { say(settings() ? "" : t("invalid")); show(); });
+for(const [btn, id] of [["setDry","dryRaw"],["setWet","wetRaw"]]) $(btn).onclick = () => {
+  if(liveVal === null) return say(t("noLive"));
+  $(id).value = liveVal; $(id).onchange();
+};
+$("copy").onclick = async () => { try{ await navigator.clipboard.writeText(firmware()); say(t("copied")); }catch(e){ say(t("copyErr")); } };
+$("download").onclick = () => {
+  const a = Object.assign(document.createElement("a"), {href:URL.createObjectURL(new Blob([firmware()], {type:"text/x-python"})), download:"main.py"});
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$("lang").onclick = () => { lang = lang === "he" ? "en" : "he"; render(); };
+
+["pot","flow","dryRaw","wetRaw"].forEach(id => { const v = read(id); if(v) $(id).value = v; });
+const savedKey = read("key");
+if(savedKey){ $("key").value = savedKey; $("remember").checked = true; }
+render();
+</script>
+</body>
+</html>
