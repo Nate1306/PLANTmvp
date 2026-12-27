@@ -1,4 +1,4 @@
-from machine import ADC, Pin
+from machine import ADC, Pin, unique_id
 import time
 import sys
 import select
@@ -92,7 +92,25 @@ def apply_config(c):
     bursts = 0
 
 
+# שם ייחודי לכל לוח, כדי להבדיל בין כמה מכשירים
+DEVICE_ID = "PlantBot-%02X%02X" % tuple(unique_id()[-2:])
+
+
+def blink():
+    for _ in range(5):
+        set_rgb(1, 1, 1)
+        time.sleep_ms(150)
+        set_rgb(0, 0, 0)
+        time.sleep_ms(150)
+
+
 def handle_line(line, reply):
+    if line == "ID":
+        reply("ID:" + DEVICE_ID)
+        return
+    if line == "BLINK":
+        blink()
+        return
     if not line.startswith("CFG "):
         return
     try:
@@ -149,7 +167,7 @@ def check_usb():
 _UART_UUID = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
 _UART_TX = (bluetooth.UUID("6E400003-B5A3-F393-E0A9-E50E24DCCA9E"), 0x0010)  # notify
 _UART_RX = (bluetooth.UUID("6E400002-B5A3-F393-E0A9-E50E24DCCA9E"), 0x0008)  # write
-BLE_NAME = b"PlantBot"
+BLE_NAME = DEVICE_ID.encode()
 
 ble = bluetooth.BLE()
 ble.active(True)

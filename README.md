@@ -23,3 +23,8 @@ The ESP32 saves received settings in `config.json`. Uploading a `main.py` with d
 Never commit an API key.
 
 Note: anyone near the device can connect over Bluetooth and change its settings. Fine for a demo, not for unattended use.
+
+## Several machines
+Upload the same `main.py` to every ESP32. Each board names itself (for example `PlantBot-A1B2`).
+On "My machines", add a machine, then connect its board. Use "Blink its light" to see which pot is selected.
+Machine settings are saved in the browser you use. Connections must be reopened after reloading the page.

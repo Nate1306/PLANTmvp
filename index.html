@@ -55,6 +55,9 @@ label.btn{margin:0;color:var(--on)}label.btn.alt{color:var(--green)}label.btn:fo
 .stats div{padding:12px 6px;font-size:.9rem;color:var(--mute)}
 .stats b{display:block;font:1.7rem var(--head);color:var(--ink)}
 .stats.two{grid-template-columns:1fr 1fr}
+.switch{display:flex;gap:10px;align-items:center;margin-bottom:24px;max-width:420px}
+.switch label{margin:0;white-space:nowrap}
+.plant.active{outline:3px solid var(--green)}.plant .big{font:2.2rem var(--head);margin:4px 0}
 .steps{padding:0;list-style:none;counter-reset:s;display:grid;gap:14px}
 .steps li{counter-increment:s;display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:center}
 .steps li::before{content:counter(s);width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--leaf);color:var(--lime);font:1.3rem var(--head)}
@@ -92,6 +95,7 @@ nav{flex-direction:row;overflow-x:auto}
 <div class="side"><span class="connstate" id="conn"></span><button id="lang">English</button></div>
 </aside>
 <main>
+<div class="switch"><label for="current" data-t="machine"></label><select id="current"></select></div>
 
 <div class="page" id="p-home">
 <div class="cols">
@@ -102,6 +106,18 @@ nav{flex-direction:row;overflow-x:auto}
 <ol class="steps"><li data-t="st1"></li><li data-t="st2"></li><li data-t="st3"></li></ol>
 </div>
 <div class="potbox"></div>
+</div>
+</div>
+
+<div class="page" id="p-devices">
+<h1 data-t="nDevices"></h1>
+<p class="lead" data-t="fleetLead"></p>
+<div class="row"><button id="add" data-t="add"></button><button class="alt" id="sendAll" data-t="sendAll"></button></div>
+<div class="plants" id="fleet"></div>
+<h2 data-t="selected"></h2>
+<div class="cols">
+<div><label><span data-t="label"></span><input id="label" maxlength="30"></label><p class="small" id="hwid"></p></div>
+<div class="row"><button id="blink" data-t="blink"></button><button class="alt" id="disconnect" data-t="disconnect"></button><button class="alt" id="remove" data-t="remove"></button></div>
 </div>
 </div>
 
@@ -237,7 +253,7 @@ nav{flex-direction:row;overflow-x:auto}
 </main>
 </div>
 <p id="status" role="status"></p>
-<script type="text/plain" id="fw">from machine import ADC, Pin
+<script type="text/plain" id="fw">from machine import ADC, Pin, unique_id
 import time
 import sys
 import select
@@ -331,7 +347,25 @@ def apply_config(c):
     bursts = 0
 
 
+# שם ייחודי לכל לוח, כדי להבדיל בין כמה מכשירים
+DEVICE_ID = "PlantBot-%02X%02X" % tuple(unique_id()[-2:])
+
+
+def blink():
+    for _ in range(5):
+        set_rgb(1, 1, 1)
+        time.sleep_ms(150)
+        set_rgb(0, 0, 0)
+        time.sleep_ms(150)
+
+
 def handle_line(line, reply):
+    if line == "ID":
+        reply("ID:" + DEVICE_ID)
+        return
+    if line == "BLINK":
+        blink()
+        return
     if not line.startswith("CFG "):
         return
     try:
@@ -388,7 +422,7 @@ def check_usb():
 _UART_UUID = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
 _UART_TX = (bluetooth.UUID("6E400003-B5A3-F393-E0A9-E50E24DCCA9E"), 0x0010)  # notify
 _UART_RX = (bluetooth.UUID("6E400002-B5A3-F393-E0A9-E50E24DCCA9E"), 0x0008)  # write
-BLE_NAME = b"PlantBot"
+BLE_NAME = DEVICE_ID.encode()
 
 ble = bluetooth.BLE()
 ble.active(True)
@@ -535,7 +569,7 @@ finally:
 "use strict";
 const $ = id => document.getElementById(id);
 const T = {
-he:{nHome:"בית",nIdentify:"זיהוי צמח",nPlants:"ספריית צמחים",nWater:"תוכנית השקיה",nDevice:"המכשיר",nCode:"קוד",nHardware:"חומרה ותקלות",nHow:"איך זה עובד",nAbout:"על הפרויקט",
+he:{nHome:"בית",nIdentify:"זיהוי צמח",nPlants:"ספריית צמחים",nWater:"תוכנית השקיה",nDevices:"המכשירים שלי",nDevice:"חיבור וכיול",nCode:"קוד",nHardware:"חומרה ותקלות",nHow:"איך זה עובד",nAbout:"על הפרויקט",
 hero:"העציץ יודע מתי הוא צמא",intro:"מצלמים את הצמח, מקבלים תוכנית השקיה, ושולחים אותה למכשיר שעל העציץ.",start:"זיהוי הצמח שלי",seeHow:"איך זה עובד",st1:"מצלמים את הצמח או בוחרים אותו מהספרייה",st2:"בודקים את טווח הלחות וזמן השאיבה",st3:"שולחים למכשיר ב-Bluetooth או USB",
 potNone:"בחרו צמח כדי לראות את טווח היעד",potTarget:"טווח יעד",potNow:"לחות עכשיו",
 idLead:"צלמו את הצמח כולו באור טוב. אפשר גם לבחור אותו מהרשימה.",camera:"צילום",upload:"העלאת תמונה",identify:"זיהוי בעזרת AI",orPick:"בחירה מהרשימה",toPlan:"לתוכנית ההשקיה",keyTitle:"הגדרות AI (רשות)",
@@ -553,9 +587,10 @@ explain:[["שני ספים","מתחילים להשקות כשהלחות יורד
 simTitle:"סימולציה",simHelp:"הדגמה מהירה של ההשקיה, לפי הצמח שנבחר. זו הדמיה, לא נתונים מהמכשיר.",simSpeed:"קצב ייבוש",run:"הפעלה",pause:"עצירה",reset:"איפוס",pumping:"המשאבה שואבת",soaking:"המים נספגים",drying:"האדמה מתייבשת",
 aboutLead:"פרויקט אלקטרוניקה ותכנות בתיכון: מערכת השקיה אוטומטית שמתאימה את עצמה לצמח.",
 about:[["הצוות","ירין, אורי וחברי הצוות."],["המטרה","לחסוך ניחושים: כל צמח מקבל טווח לחות משלו, והמכשיר שומר עליו."],["כלים","ESP32 עם MicroPython, אתר סטטי ב-GitHub Pages, ו-Gemini לזיהוי צמחים (רשות)."],["מגבלות","ערכי הצמחים משוערים, והחיבור ב-Bluetooth פתוח לכל מי שקרוב למכשיר."]],
+machine:"מכשיר נבחר",fleetLead:"לכל מכשיר צמח, כיול וחיבור משלו. בחרו מכשיר ואז זהו צמח, כיילו ושלחו.",add:"הוספת מכשיר",sendAll:"שליחה לכל המחוברים",selected:"המכשיר הנבחר",label:"שם המכשיר (למשל: בזיליקום בחלון)",blink:"הבהוב הנורה",disconnect:"ניתוק",remove:"מחיקת המכשיר",noPlant:"עדיין לא נבחר צמח",defName:"מכשיר",pick:"בחירה",chosen:"נבחר",confirmRemove:"למחוק את המכשיר וההגדרות שלו?",noneConnected:"אין מכשירים מחוברים עם תוכנית השקיה.",sentAll:"אושרו: ",hw:"שם הלוח: ",noHw:"עדיין לא חובר ללוח",
 busy:"מזהה...",noKey:"אין מפתח. הזינו מפתח או בחרו צמח מהרשימה.",notPlant:"לא זוהה צמח בתמונה. נסו תמונה אחרת.",aiErr:"הזיהוי נכשל: ",found:"זוהה. בדקו שהשם נכון לפני השליחה.",unsure:"הזיהוי לא בטוח. בדקו את השם, או בחרו מהרשימה.",
 connected:"מחובר",notConnected:"לא מחובר",gone:"החיבור נותק",connErr:"החיבור נכשל: ",unsupported:"הדפדפן הזה לא תומך בחיבור כזה.",sending:"שולח...",sent:"המכשיר אישר וקיבל את ההגדרות.",noAck:"המכשיר לא אישר. בדקו ש-main.py החדש רץ ונסו שוב.",rejected:"המכשיר דחה את הערכים.",invalid:"ערכים לא תקינים: DRY חייב להיות גדול מ-WET, זמן שאיבה 1 עד 15, המתנה 1 עד 600.",badCal:"בכיול, הערך ביבש חייב להיות גדול מהערך במים.",noLive:"אין עדיין קריאה מהחיישן.",copied:"הועתק",copyErr:"ההעתקה נכשלה. השתמשו בהורדה."},
-en:{nHome:"Home",nIdentify:"Identify",nPlants:"Plant library",nWater:"Watering plan",nDevice:"Device",nCode:"Code",nHardware:"Hardware and fixes",nHow:"How it works",nAbout:"About",
+en:{nHome:"Home",nIdentify:"Identify",nPlants:"Plant library",nWater:"Watering plan",nDevices:"My machines",nDevice:"Connect",nCode:"Code",nHardware:"Hardware and fixes",nHow:"How it works",nAbout:"About",
 hero:"A pot that knows when it is thirsty",intro:"Photograph your plant, get a watering plan, and send it to the device on the pot.",start:"Identify my plant",seeHow:"How it works",st1:"Photograph the plant or pick it from the library",st2:"Check the moisture range and pump time",st3:"Send it to the device over Bluetooth or USB",
 potNone:"Pick a plant to see its target range",potTarget:"Target",potNow:"Moisture now",
 idLead:"Take a well lit photo of the whole plant, or pick it from the list.",camera:"Take photo",upload:"Upload image",identify:"Identify with AI",orPick:"Pick from the list",toPlan:"See the watering plan",keyTitle:"AI settings (optional)",
@@ -572,7 +607,8 @@ howLead:"The sensor measures, the board decides, and the pump waters in small bu
 explain:[["Two thresholds","Watering starts when moisture falls below the dry threshold and stops only at the wet one. This keeps the pump from flickering on and off."],["Burst, then wait","After each short burst the board waits for water to soak in before judging again."],["Noise filter","The board takes 7 readings and uses the median, so one odd reading does not matter."],["Safety","If 10 bursts do not wet the soil, or the sensor looks disconnected, the pump stops."],["The numbers","On our sensor a higher number means drier soil. Calibration turns it into a percentage."]],
 simTitle:"Simulation",simHelp:"A sped up demo of the watering logic for the chosen plant. It is a model, not data from the device.",simSpeed:"Drying speed",run:"Run",pause:"Pause",reset:"Reset",pumping:"Pump is running",soaking:"Water is soaking in",drying:"Soil is drying",
 aboutLead:"A high school electronics and programming project: automatic watering that adapts to the plant.",
-about:[["Team","Yarin, Uri and teammates."],["Goal","Less guessing: each plant gets its own moisture range and the device keeps it there."],["Tools","ESP32 with MicroPython, a static site on GitHub Pages, and optional Gemini plant identification."],["Limits","Plant values are estimates, and anyone near the device can connect over Bluetooth."]],
+about:[["Team","Yarin, Uri and teammates."],["Goal","Less guessing: each plant gets its own moisture range and the device keeps it there."],["Tools","ESP32 with MicroPython, a static site on GitHub Pages, and optional Gemini plant identification."],["Limits","Plant values are estimates, and anyone near a device can connect over Bluetooth."]],
+machine:"Selected machine",fleetLead:"Each machine has its own plant, calibration and connection. Select one, then identify a plant, calibrate and send.",add:"Add machine",sendAll:"Send to all connected",selected:"Selected machine",label:"Machine name (for example: basil by the window)",blink:"Blink its light",disconnect:"Disconnect",remove:"Delete machine",noPlant:"No plant chosen yet",defName:"Machine",pick:"Select",chosen:"Selected",confirmRemove:"Delete this machine and its settings?",noneConnected:"No connected machines with a watering plan.",sentAll:"Confirmed: ",hw:"Board name: ",noHw:"Not linked to a board yet",
 busy:"Identifying...",noKey:"No key. Enter one or pick a plant from the list.",notPlant:"No plant found in the photo. Try another.",aiErr:"Identification failed: ",found:"Identified. Check the name before sending.",unsure:"Not sure about this one. Check the name or pick from the list.",
 connected:"Connected",notConnected:"Not connected",gone:"Disconnected",connErr:"Connection failed: ",unsupported:"This browser does not support that connection.",sending:"Sending...",sent:"The device confirmed the new settings.",noAck:"No confirmation. Check the new main.py is running and try again.",rejected:"The device rejected the values.",invalid:"Invalid values: DRY must be above WET, pump time 1 to 15, wait 1 to 600.",badCal:"Calibration: the dry value must be higher than the water value.",noLive:"No sensor reading yet.",copied:"Copied",copyErr:"Copy failed. Use download."}
 };
@@ -594,16 +630,15 @@ const PLANTS = [
  ["Tomato","עגבנייה","wet",45,70,"sun"],["Strawberry","תות","wet",45,70,"sun"],["Peace lily","ספטיפיליום","wet",50,70,"shade"],["Fern","שרך","wet",55,75,"shade"]
 ];
 
-let lang = "he", plan = null, link = null, liveVal = null, waiting = null, photo = null, filter = "all", page = "home";
-const PAGES = ["home","identify","plants","water","device","code","hardware","how","about"];
-const samples = []; // recent sensor readings, raw ADC
+let lang = "he", plan = null, photo = null, filter = "all", page = "home";
+const PAGES = ["home","devices","identify","plants","water","device","code","hardware","how","about"];
 const t = k => T[lang][k];
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const say = msg => { $("status").textContent = msg; clearTimeout(say.timer); if(msg) say.timer = setTimeout(() => $("status").textContent = "", 7000); };
 const num = id => Math.round(Number($(id).value));
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const he = () => lang === "he";
-const pctOf = raw => { const d = num("dryRaw"), w = num("wetRaw"); return d > w ? clamp(Math.round((d - raw) / (d - w) * 100), 0, 100) : null; };
+const pctOf = (raw, dev = cur()) => { const d = dev.dryRaw, w = dev.wetRaw; return d > w ? clamp(Math.round((d - raw) / (d - w) * 100), 0, 100) : null; };
 
 function route(){
   const next = location.hash.slice(1);
@@ -633,6 +668,7 @@ function render(){
   sel.replaceChildren(new Option(t("choose"), ""), ...PLANTS.map((p,i) => new Option(`${p[1]} / ${p[0]}`, i)));
   sel.value = was;
   library();
+  fleet();
   route();
   say("");
   show();
@@ -696,7 +732,7 @@ function target(){
 }
 
 function pots(){
-  const range = target(), now = liveVal === null ? null : pctOf(liveVal);
+  const range = target(), raw = cur().rt.val, now = raw === null ? null : pctOf(raw);
   document.querySelectorAll(".potbox").forEach(box => {
     if(!box.firstChild){
       box.append(el("div", {className:"pot"}, el("i", {className:"wet"}), el("i", {className:"band"}), el("span", {})), el("p", {className:"potcap"}));
@@ -714,7 +750,8 @@ function pots(){
 }
 
 function show(){
-  const c = settings();
+  save();
+  const c = settings(), rt = cur().rt;
   $("name").textContent = plan ? (he() ? `${plan.he} (${plan.en})` : plan.en) : t("nWater");
   $("freq").textContent = plan ? (he() ? plan.freqHe : plan.freqEn) : t("potNone");
   $("care").textContent = plan?.light ? LIGHT[plan.light][he() ? 1 : 0] : "";
@@ -723,13 +760,17 @@ function show(){
   $("vRest").textContent = c ? `${c.rest} ${t("sec")}` : "-";
   $("vAdc").textContent = c ? `${c.dry} / ${c.wet}` : "-";
   $("code").textContent = firmware();
-  $("send").disabled = !(c && link);
+  $("send").disabled = !(c && rt.link);
+  $("blink").disabled = !rt.link;
   $("toPlan").hidden = !plan;
-  $("conn").textContent = t(link ? "connected" : "notConnected");
+  $("conn").textContent = t(rt.link ? "connected" : "notConnected");
+  $("live").textContent = rt.val ?? "-";
+  $("log").textContent = rt.lines.join("\n");
+  switcher();
   $("simRun").textContent = t(sim.timer ? "pause" : "run");
-  if(liveVal === null) $("livePct").textContent = "-";
+  $("livePct").textContent = rt.val === null || pctOf(rt.val) === null ? "-" : pctOf(rt.val) + "%";
   pots();
-  drawChart($("chart"), samples.map(pctOf).filter(v => v !== null), target(), t("noData"));
+  drawChart($("chart"), rt.samples.map(v => pctOf(v)).filter(v => v !== null), target(), t("noData"));
 }
 
 function drawChart(svg, values, range, empty){
@@ -741,21 +782,6 @@ function drawChart(svg, values, range, empty){
   if(values.length > 1) out += `<polyline fill="none" stroke="#1767c9" stroke-width="3" vector-effect="non-scaling-stroke" points="${values.map((v,i) => `${i * W / 119},${y(v)}`).join(" ")}"/>`;
   else if(!values.length && empty) out += `<text x="${W/2}" y="80" text-anchor="middle" font-size="15" fill="currentColor">${empty}</text>`;
   svg.innerHTML = out;
-}
-
-function reading(raw){
-  samples.push(raw);
-  if(samples.length > 120) samples.shift();
-  $("livePct").textContent = pctOf(raw) === null ? "-" : pctOf(raw) + "%";
-  pots();
-  drawChart($("chart"), samples.map(pctOf).filter(v => v !== null), target(), t("noData"));
-}
-
-const lines = [];
-function logLine(s){
-  lines.push(s); if(lines.length > 60) lines.shift();
-  $("log").textContent = lines.join("\n");
-  $("log").scrollTop = $("log").scrollHeight;
 }
 
 // ---- Simulation (a model for explaining the logic, not device data) ----
@@ -824,6 +850,7 @@ $("identify").onclick = async () => {
   const key = $("key").value.trim();
   if(!key) return say(t("noKey"));
   $("identify").disabled = true;
+  const asked = cur(); // the machine this photo is for
   say(t("busy"));
   // Drop the old plan so a failed identification cannot send the previous plant
   plan = null; $("plant").value = "";
@@ -842,6 +869,7 @@ $("identify").onclick = async () => {
     const text = (body.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("");
     const a = JSON.parse(text);
     if(!a.is_plant) return say(t("notPlant"));
+    if(devices.includes(asked) && cur() !== asked) select(asked);
     const n = (v, lo, hi) => { if(!Number.isFinite(Number(v))) throw new Error("bad AI answer"); return Math.round(clamp(Number(v), lo, hi)); };
     const low = n(a.low_pct, 5, 80);
     plan = {en:String(a.name_en).slice(0,60), he:String(a.name_he || a.name_en).slice(0,60), low, high:n(a.high_pct, low+10, 90),
@@ -858,44 +886,155 @@ function read(k){ try{ return localStorage.getItem(k); }catch(e){ return null; }
 const saveKey = () => store("key", $("remember").checked ? $("key").value.trim() : null);
 $("key").onchange = $("remember").onchange = saveKey;
 
-// ---- Device connection ----
-function onLine(line){
-  line = line.trim();
-  logLine(line);
-  const m = line.match(/^(?:V:|ADC: )(\d+)/);
-  if(m){ liveVal = Number(m[1]); $("live").textContent = liveVal; reading(liveVal); }
-  else if(waiting && (line === "OK" || line.startsWith("ERR"))) waiting(line);
-}
-function lineReader(){
-  let buf = "";
-  return chunk => { buf += chunk; const parts = buf.split("\n"); buf = parts.pop(); parts.forEach(onLine); };
-}
-function dropped(){ link = null; liveVal = null; $("live").textContent = "-"; samples.length = 0; say(t("gone")); show(); }
 
-async function closeLink(){
-  const old = link; link = null;
+// ---- Several machines ----
+// Saved per machine. rt holds what exists only while the page is open.
+const FORM = ["dry","wet","on","rest"], NUMS = ["pot","flow","dryRaw","wetRaw"];
+const newRuntime = () => ({link:null, val:null, samples:[], lines:[], waiting:null});
+function newDevice(extra){
+  return {label:"", hw:null, plant:null, pot:1, flow:20, dryRaw:3200, wetRaw:1200, dry:"", wet:"", on:"", rest:"", ...extra, rt:newRuntime()};
+}
+let devices = [], active = 0, loading = false;
+const cur = () => devices[active];
+const nameOf = dev => dev.label || `${t("defName")} ${devices.indexOf(dev) + 1}`;
+
+function persist(){
+  store("machines", JSON.stringify({active, devices:devices.map(({rt, ...rest}) => rest)}));
+}
+// form -> selected machine
+function save(){
+  if(loading) return;
+  const dev = cur();
+  dev.plant = plan;
+  FORM.forEach(id => dev[id] = $(id).value);
+  NUMS.forEach(id => dev[id] = Number($(id).value));
+  persist();
+}
+// selected machine -> form
+function load(){
+  const dev = cur();
+  plan = dev.plant;
+  [...FORM, ...NUMS].forEach(id => $(id).value = dev[id]);
+  $("label").value = dev.label;
+  const i = plan ? PLANTS.findIndex(p => p[0] === plan.en) : -1;
+  $("plant").value = i < 0 ? "" : i;
+}
+function select(dev){
+  save();
+  active = devices.indexOf(dev);
+  loading = true; load(); loading = false;
+  fleet(); show(); simDraw();
+}
+
+function switcher(){
+  $("current").replaceChildren(...devices.map((dev,i) => new Option(nameOf(dev) + (dev.rt.link ? ` (${t("connected")})` : ""), i)));
+  $("current").value = active;
+  $("hwid").textContent = cur().hw ? t("hw") + cur().hw : t("noHw");
+  $("disconnect").disabled = !cur().rt.link;
+  $("remove").disabled = devices.length === 1;
+  updateCards();
+}
+
+function fleet(){
+  $("fleet").replaceChildren(...devices.map(dev => el("article", {className:"plant"},
+    el("h3", {}), el("p", {}), el("p", {className:"big", dir:"ltr"}), el("p", {}),
+    el("button", {onclick:() => select(dev)}))));
+  updateCards();
+}
+// Updates card text in place, so a button keeps keyboard focus while readings arrive
+function updateCards(){
+  [...$("fleet").children].forEach((card, i) => {
+    const dev = devices[i];
+    if(!dev) return;
+    const [title, plant, big, state, btn] = card.children;
+    const pct = dev.rt.val === null ? null : pctOf(dev.rt.val, dev);
+    card.classList.toggle("active", i === active);
+    title.textContent = nameOf(dev);
+    plant.textContent = dev.plant ? (he() ? dev.plant.he : dev.plant.en) : t("noPlant");
+    big.textContent = pct === null ? "-" : pct + "%";
+    state.textContent = t(dev.rt.link ? "connected" : "notConnected");
+    btn.textContent = t(i === active ? "chosen" : "pick");
+    btn.className = i === active ? "" : "alt";
+  });
+}
+
+// ---- Connections ----
+function onLine(dev, line){
+  line = line.trim();
+  if(!line) return;
+  const rt = dev.rt;
+  rt.lines.push(line); if(rt.lines.length > 60) rt.lines.shift();
+  const m = line.match(/^(?:V:|ADC: )(\d+)/);
+  if(m){
+    rt.val = Number(m[1]);
+    rt.samples.push(rt.val); if(rt.samples.length > 120) rt.samples.shift();
+  } else if(rt.waiting && (line === "OK" || line.startsWith("ERR"))) rt.waiting(line);
+  if(dev === cur()){
+    $("live").textContent = rt.val ?? "-";
+    $("livePct").textContent = rt.val === null || pctOf(rt.val) === null ? "-" : pctOf(rt.val) + "%";
+    $("log").textContent = rt.lines.join("\n");
+    $("log").scrollTop = $("log").scrollHeight;
+    pots();
+    drawChart($("chart"), rt.samples.map(v => pctOf(v)).filter(v => v !== null), target(), t("noData"));
+  }
+  updateCards();
+}
+function lineReader(handle){
+  let buf = "";
+  return chunk => { buf += chunk; const parts = buf.split("\n"); buf = parts.pop(); parts.forEach(handle); };
+}
+
+// Finds the saved machine for this board, so settings never go to the wrong pot
+function deviceFor(hw){
+  let dev = hw && devices.find(d => d.hw === hw);
+  if(dev) return dev;
+  // An unlinked selected machine takes this board; otherwise add a new one
+  dev = !cur().rt.link && (!cur().hw || !hw) ? cur() : null;
+  if(!dev){ dev = newDevice(); devices.push(dev); }
+  if(hw) dev.hw = hw;
+  return dev;
+}
+
+async function closeLink(dev){
+  const old = dev.rt.link;
+  dev.rt.link = null; dev.rt.val = null;
   if(old) try{ await old.close(); }catch(e){}
+}
+function dropped(dev){
+  Object.assign(dev.rt, {link:null, val:null, samples:[]});
+  say(`${nameOf(dev)}: ${t("gone")}`); fleet(); show();
+}
+async function attach(dev, conn){
+  await closeLink(dev);
+  dev.rt.link = conn; dev.rt.samples = [];
+  select(dev);
+  say(`${nameOf(dev)}: ${t("connected")}`);
 }
 
 $("ble").onclick = async () => {
   if(!navigator.bluetooth) return say(t("unsupported"));
   const svc = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
   try{
-    const dev = await navigator.bluetooth.requestDevice({filters:[{namePrefix:"PlantBot"}], optionalServices:[svc]});
-    await closeLink();
-    const s = await (await dev.gatt.connect()).getPrimaryService(svc);
+    const ble = await navigator.bluetooth.requestDevice({filters:[{namePrefix:"PlantBot"}], optionalServices:[svc]});
+    // Older firmware advertises plain "PlantBot", which does not identify a board
+    const hw = /^PlantBot-/.test(ble.name) ? ble.name : null;
+    const known = hw && devices.find(d => d.hw === hw);
+    if(known) await closeLink(known);
+    const s = await (await ble.gatt.connect()).getPrimaryService(svc);
     const rx = await s.getCharacteristic("6e400002-b5a3-f393-e0a9-e50e24dcca9e");
     const tx = await s.getCharacteristic("6e400003-b5a3-f393-e0a9-e50e24dcca9e");
-    const feed = lineReader(), dec = new TextDecoder();
     await tx.startNotifications();
-    tx.addEventListener("characteristicvaluechanged", e => feed(dec.decode(e.target.value)));
-    const conn = {
+    const dev = deviceFor(hw), dec = new TextDecoder(), feed = lineReader(l => onLine(dev, l));
+    const listen = e => feed(dec.decode(e.target.value));
+    let conn;
+    const lost = () => { tx.removeEventListener("characteristicvaluechanged", listen); if(dev.rt.link === conn) dropped(dev); };
+    conn = {
       write:async str => { const b = new TextEncoder().encode(str); for(let i=0;i<b.length;i+=20) await rx.writeValueWithResponse(b.slice(i,i+20)); },
-      close:async () => { dev.removeEventListener("gattserverdisconnected", lost); dev.gatt.disconnect(); }
+      close:async () => { ble.removeEventListener("gattserverdisconnected", lost); tx.removeEventListener("characteristicvaluechanged", listen); ble.gatt.disconnect(); }
     };
-    const lost = () => { if(link === conn) dropped(); };
-    dev.addEventListener("gattserverdisconnected", lost);
-    link = conn; say(t("connected")); show();
+    await attach(dev, conn);
+    tx.addEventListener("characteristicvaluechanged", listen);
+    ble.addEventListener("gattserverdisconnected", lost, {once:true});
   }catch(err){ say(t("connErr") + err.message); }
 };
 
@@ -903,50 +1042,116 @@ $("usb").onclick = async () => {
   if(!navigator.serial) return say(t("unsupported"));
   try{
     const port = await navigator.serial.requestPort();
-    await closeLink();
     await port.open({baudRate:115200});
     // Keep DTR/RTS low so opening the port does not hold the ESP32 in reset
     try{ await port.setSignals({dataTerminalReady:false, requestToSend:false}); }catch(e){}
-    const reader = port.readable.getReader();
-    const enc = new TextEncoder();
+    const reader = port.readable.getReader(), enc = new TextEncoder(), dec = new TextDecoder();
     const conn = {
       write:async str => { const w = port.writable.getWriter(); try{ await w.write(enc.encode(str)); } finally{ w.releaseLock(); } },
       close:async () => { await reader.cancel(); reader.releaseLock(); await port.close(); }
     };
-    link = conn;
+    let dev = null, gotId;
+    const id = new Promise(resolve => gotId = resolve);
+    const feed = lineReader(l => { const m = l.trim().match(/^ID:(PlantBot-\w+)$/); if(m) gotId(m[1]); else if(dev) onLine(dev, l); });
     (async () => {
-      const feed = lineReader(), dec = new TextDecoder();
       try{ for(;;){ const {value, done} = await reader.read(); if(done) break; feed(dec.decode(value, {stream:true})); } }
       catch(e){}
-      if(link === conn){ try{ reader.releaseLock(); await port.close(); }catch(e){} dropped(); }
+      if(dev && dev.rt.link === conn){ try{ reader.releaseLock(); await port.close(); }catch(e){} dropped(dev); }
     })();
-    say(t("connected")); show();
+    say(t("sending"));
+    // Ask a few times, since opening the port may restart the board
+    let hw = null;
+    for(let i = 0; i < 4 && !hw; i++){
+      await conn.write("\nID\n");
+      hw = await Promise.race([id, new Promise(r => setTimeout(() => r(null), 1500))]);
+    }
+    const found = deviceFor(hw);
+    await attach(found, conn);
+    dev = found;
   }catch(err){ say(t("connErr") + err.message); }
 };
 
+// Sends one machine its own settings. Returns "OK", an error line, or null.
+async function sendTo(dev, c){
+  const rt = dev.rt;
+  if(!rt.link || rt.waiting) return null;
+  const answer = new Promise(resolve => {
+    const timer = setTimeout(() => resolve(null), 6000);
+    rt.waiting = v => { clearTimeout(timer); resolve(v); };
+  });
+  try{
+    onLine(dev, "> CFG " + JSON.stringify(c));
+    await rt.link.write("\nCFG " + JSON.stringify(c) + "\n");
+    return await answer;
+  } finally { rt.waiting = null; }
+}
+function settingsOf(dev){
+  const c = {name:(dev.plant ? dev.plant.en : "custom").replace(/[^A-Za-z0-9 ]/g,"").slice(0,30) || "plant",
+             dry:Math.round(Number(dev.dry)), wet:Math.round(Number(dev.wet)), on:Math.round(Number(dev.on)), rest:Math.round(Number(dev.rest))};
+  const filled = FORM.every(id => dev[id] !== "");
+  return filled && c.wet >= 0 && c.wet < c.dry && c.dry <= 4095 && c.on >= 1 && c.on <= 15 && c.rest >= 1 && c.rest <= 600 ? c : null;
+}
+
 $("send").onclick = async () => {
-  const c = settings();
+  const dev = cur(), c = settingsOf(dev);
   if(!c) return say(t("invalid"));
   $("send").disabled = true;
   say(t("sending"));
   try{
-    const answer = new Promise(resolve => { const timer = setTimeout(() => resolve(null), 6000); waiting = v => { clearTimeout(timer); resolve(v); }; });
-    // Leading newline clears any half-received line on the device
-    logLine("> CFG " + JSON.stringify(c));
-    await link.write("\nCFG " + JSON.stringify(c) + "\n");
-    const a = await answer;
-    say(t(a === "OK" ? "sent" : a ? "rejected" : "noAck"));
+    const a = await sendTo(dev, c);
+    say(`${nameOf(dev)}: ${t(a === "OK" ? "sent" : a ? "rejected" : "noAck")}`);
   }catch(err){ say(t("connErr") + err.message); }
-  finally{ waiting = null; $("send").disabled = !(link && settings()); }
+  finally{ show(); }
+};
+$("sendAll").onclick = async () => {
+  save();
+  const ready = devices.filter(d => d.rt.link && settingsOf(d));
+  if(!ready.length) return say(t("noneConnected"));
+  $("sendAll").disabled = true;
+  say(t("sending"));
+  const results = await Promise.all(ready.map(d => sendTo(d, settingsOf(d)).catch(() => null)));
+  const failed = ready.filter((d,i) => results[i] !== "OK").map(nameOf);
+  say(`${t("sentAll")}\u2066${ready.length - failed.length}/${ready.length}\u2069` + (failed.length ? `. ${t("noAck")} (${failed.join(", ")})` : ""));
+  $("sendAll").disabled = false;
 };
 
+$("current").onchange = e => select(devices[e.target.value]);
+$("add").onclick = () => { const dev = newDevice(); devices.push(dev); select(dev); };
+$("label").oninput = () => { cur().label = $("label").value.trim(); show(); };
+$("blink").onclick = async () => { try{ await cur().rt.link.write("\nBLINK\n"); }catch(err){ say(t("connErr") + err.message); } };
+$("disconnect").onclick = async () => { await closeLink(cur()); cur().rt.samples = []; fleet(); show(); };
+$("remove").onclick = async () => {
+  if(devices.length === 1 || !confirm(t("confirmRemove"))) return;
+  const dev = cur();
+  await closeLink(dev);
+  devices.splice(devices.indexOf(dev), 1);
+  active = 0;
+  loading = true; load(); loading = false;
+  fleet(); show();
+};
+
+function restore(){
+  try{
+    const saved = JSON.parse(read("machines"));
+    devices = saved.devices.map(d => newDevice(d));
+    active = devices[saved.active] ? saved.active : 0;
+  }catch(e){}
+  if(!devices.length){
+    // Carry over calibration saved by the single-machine version
+    const old = {};
+    NUMS.forEach(id => { if(read(id)) old[id] = Number(read(id)); });
+    devices = [newDevice(old)];
+    active = 0;
+  }
+  loading = true;
+}
 
 // ---- Inputs and code export ----
-["pot","flow","dryRaw","wetRaw"].forEach(id => $(id).onchange = () => { store(id, $(id).value); say(""); compute(); });
+NUMS.forEach(id => $(id).onchange = () => { say(""); compute(); show(); });
 ["dry","wet","on","rest"].forEach(id => $(id).oninput = () => { say(settings() ? "" : t("invalid")); show(); });
 for(const [btn, id] of [["setDry","dryRaw"],["setWet","wetRaw"]]) $(btn).onclick = () => {
-  if(liveVal === null) return say(t("noLive"));
-  $(id).value = liveVal; $(id).onchange();
+  if(cur().rt.val === null) return say(t("noLive"));
+  $(id).value = cur().rt.val; $(id).onchange();
 };
 $("copy").onclick = async () => { try{ await navigator.clipboard.writeText(firmware()); say(t("copied")); }catch(e){ say(t("copyErr")); } };
 $("download").onclick = () => {
@@ -957,9 +1162,12 @@ $("lang").onclick = () => { lang = he() ? "en" : "he"; render(); };
 $("search").oninput = library;
 window.addEventListener("hashchange", route);
 
-["pot","flow","dryRaw","wetRaw"].forEach(id => { const v = read(id); if(v) $(id).value = v; });
 const savedKey = read("key");
 if(savedKey){ $("key").value = savedKey; $("remember").checked = true; }
+restore();
+$("plant").replaceChildren(new Option("", ""), ...PLANTS.map((p,i) => new Option(p[0], i)));
+load();
+loading = false;
 render();
 </script>
 </body>
