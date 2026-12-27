@@ -4,126 +4,239 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PlantBot</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600&family=Secular+One&display=swap">
 <style>
-:root{--bg:#f3f6f1;--card:#fff;--ink:#17261b;--mute:#5b6b5f;--line:#d7e0d5;--green:#1f7a4d;--soft:#e4f1e8;--warn:#fff4d6}
-@media (prefers-color-scheme:dark){:root{--bg:#101612;--card:#19221c;--ink:#e8f0e9;--mute:#9db0a2;--line:#2c3a30;--green:#4fbf85;--soft:#1f3327;--warn:#3a3017}}
+:root{--leaf:#0f3b2c;--green:#1f8a55;--lime:#d6f25c;--water:#1767c9;--soil:#6b4630;--bg:#eef4ef;--panel:#fff;--ink:#10231a;--mute:#4f6458;--line:#c9d8ce;--on:#fff;--warn:#fff1bf;
+--head:"Secular One","Rubik",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0c1a14;--panel:#13261d;--ink:#e7f3ea;--mute:#9bb5a6;--line:#2a4436;--green:#53c98a;--water:#69adff;--on:#062014;--warn:#43390f;--soil:#8a5d41}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Segoe UI",Arial,sans-serif}
-main{max-width:720px;margin:0 auto;padding:16px}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px}
-h1{margin:8px 0;font-size:1.6rem;color:var(--green)}
-h2{margin:0 0 12px;font-size:1.1rem}
-section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
-button,.btn{font:inherit;cursor:pointer;border:1px solid var(--green);background:var(--green);color:var(--card);border-radius:10px;padding:10px 14px;display:inline-block}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Rubik",system-ui,"Segoe UI",Arial,sans-serif}
+h1,h2,h3{font-family:var(--head);font-weight:400;line-height:1.2;margin:0 0 .5em}
+h1{font-size:clamp(2rem,6vw,3.6rem)}h2{font-size:1.45rem;margin-top:1.8em}h3{font-size:1.1rem}
+p{margin:0 0 1em;max-width:65ch}
+a{color:var(--green)}
+:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+.shell{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
+aside{background:var(--leaf);color:#fff;padding:22px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:14px;overflow:auto}
+.brand{font:1.9rem var(--head);color:var(--lime);padding-inline:12px}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{color:#e4f0e8;text-decoration:none;padding:9px 12px;border-radius:8px;white-space:nowrap}
+nav a:hover{background:#ffffff18}
+nav a[aria-current]{background:var(--lime);color:var(--leaf);font-weight:600}
+.side{margin-top:auto;padding-inline:12px;font-size:.9rem}
+.side button{width:100%;margin-top:8px;background:transparent;border-color:#ffffff66;color:#fff}
+main{padding:clamp(18px,4vw,48px);max-width:1040px;width:100%}
+.page{display:none}.page.on{display:block}
+.lead{font-size:1.15rem;color:var(--mute)}
+button,.btn{font:inherit;font-weight:600;cursor:pointer;border:2px solid var(--green);background:var(--green);color:var(--on);border-radius:8px;padding:9px 16px;display:inline-block;text-decoration:none}
 button.alt,.btn.alt{background:transparent;color:var(--green)}
-button:disabled{opacity:.45;cursor:default}
-input,select{font:inherit;width:100%;padding:9px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-input[type=checkbox]{width:auto}
-label{display:block;font-size:.9rem;color:var(--mute)}
-.row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0;align-items:center}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
-.stat{background:var(--soft);border-radius:10px;padding:10px}
-.stat b{display:block;font-size:1.3rem}
-.note{background:var(--warn);border-radius:10px;padding:10px;font-size:.9rem}
-.small{font-size:.9rem;color:var(--mute)}
-#preview{max-width:100%;max-height:260px;border-radius:10px;display:none}
-#status{min-height:1.5em;font-weight:600}
-pre{direction:ltr;text-align:left;background:var(--bg);padding:10px;border-radius:10px;overflow:auto;max-height:280px;font-size:.78rem}
-table{border-collapse:collapse;width:100%}td{border-bottom:1px solid var(--line);padding:6px 4px}
-summary{cursor:pointer;font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+input,select{font:inherit;width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+input[type=checkbox]{width:auto}input[type=range]{padding:0;accent-color:var(--green)}
+label{display:block;font-size:.92rem;color:var(--mute);margin-bottom:10px}
 .file{position:absolute;opacity:0;width:1px;height:1px}
+label.btn{margin:0;color:var(--on)}label.btn.alt{color:var(--green)}label.btn:focus-within{outline:3px solid var(--water)}
+.drop{border:2px dashed var(--green);border-radius:14px;padding:24px;text-align:center}
+.drop .row{justify-content:center}
+#preview{max-width:100%;max-height:300px;border-radius:10px;display:none;margin:0 auto}
+.note{background:var(--warn);border-radius:8px;padding:12px 14px;font-size:.92rem}
+.small{font-size:.9rem;color:var(--mute)}
+/* pot cross-section: fill = moisture, lime band = target */
+.pot{position:relative;height:330px;max-width:300px;width:100%;margin:36px auto 0;background:var(--soil);clip-path:polygon(0 0,100% 0,84% 100%,16% 100%);direction:ltr}
+.pot i{position:absolute;left:0;right:0;bottom:0;display:block;transition:height .5s,bottom .5s}
+.pot .wet{background:var(--water);opacity:.75;height:0}
+.pot .band{background:#d6f25c55;border-block:3px solid var(--lime)}
+.pot span{position:absolute;left:0;right:0;text-align:center;color:#fff;font-weight:600;text-shadow:0 1px 3px #000a}
+.potcap{text-align:center;margin:10px auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));border-block:2px solid var(--ink);margin:16px 0}
+.stats div{padding:12px 6px;font-size:.9rem;color:var(--mute)}
+.stats b{display:block;font:1.7rem var(--head);color:var(--ink)}
+.stats.two{grid-template-columns:1fr 1fr}
+.steps{padding:0;list-style:none;counter-reset:s;display:grid;gap:14px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:center}
+.steps li::before{content:counter(s);width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--leaf);color:var(--lime);font:1.3rem var(--head)}
+.filters button{padding:6px 14px;border-radius:99px}
+.plants{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
+.plant{background:var(--panel);border-radius:12px;border:1px solid var(--line);border-top:10px solid var(--green);padding:16px;display:flex;flex-direction:column}
+.plant.dry{border-top-color:var(--soil)}.plant.wet{border-top-color:var(--water)}
+.plant h3{margin:0}.plant p{font-size:.92rem;margin:8px 0}.plant button{margin-top:auto;align-self:start}
+.meter{height:10px;background:var(--line);border-radius:9px;position:relative;direction:ltr}
+.meter i{position:absolute;top:0;bottom:0;background:var(--green);border-radius:9px}
+svg.chart{width:100%;height:220px;background:var(--panel);border:1px solid var(--line);border-radius:12px;direction:ltr}
+pre{direction:ltr;text-align:left;background:#0a1710;color:#d9f5e3;padding:14px;border-radius:10px;overflow:auto;max-height:420px;font-size:.8rem}
+#log{height:180px}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:9px 6px;text-align:start}
+details{border-bottom:1px solid var(--line);padding:12px 0}summary{cursor:pointer;font-weight:600}details p{margin:10px 0 0}
+.wiring{width:100%;height:auto;direction:ltr}
+#status{position:fixed;z-index:5;bottom:16px;inset-inline-end:16px;max-width:min(420px,calc(100vw - 32px));background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:10px;margin:0}
+#status:empty{display:none}
+@media (max-width:760px){
+.shell{display:block}
+aside{height:auto;z-index:4;padding:10px;gap:8px}
+.brand{font-size:1.4rem}
+nav{flex-direction:row;overflow-x:auto}
+.side{position:absolute;top:8px;inset-inline-end:10px;margin:0;padding:0}
+.side .connstate{display:none}.side button{margin:0;padding:4px 10px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
+<div class="shell">
+<aside>
+<div class="brand">PlantBot</div>
+<nav id="nav" aria-label="Pages"></nav>
+<div class="side"><span class="connstate" id="conn"></span><button id="lang">English</button></div>
+</aside>
 <main>
-<header><h1>PlantBot</h1><button class="alt" id="lang">English</button></header>
-<p data-t="intro"></p>
 
-<section>
-<h2 data-t="s1"></h2>
+<div class="page" id="p-home">
+<div class="cols">
+<div>
+<h1 data-t="hero"></h1>
+<p class="lead" data-t="intro"></p>
+<div class="row"><a class="btn" href="#identify" data-t="start"></a><a class="btn alt" href="#how" data-t="seeHow"></a></div>
+<ol class="steps"><li data-t="st1"></li><li data-t="st2"></li><li data-t="st3"></li></ol>
+</div>
+<div class="potbox"></div>
+</div>
+</div>
+
+<div class="page" id="p-identify">
+<h1 data-t="nIdentify"></h1>
+<p class="lead" data-t="idLead"></p>
+<div class="cols">
+<div>
+<div class="drop">
+<img id="preview" alt="">
 <div class="row">
 <label class="btn"><span data-t="camera"></span><input class="file" type="file" accept="image/*" capture="environment" id="cam"></label>
 <label class="btn alt"><span data-t="upload"></span><input class="file" type="file" accept="image/*" id="up"></label>
 </div>
-<img id="preview" alt="">
-<div class="row"><button id="identify" disabled data-t="identify"></button></div>
-<details>
-<summary data-t="keyTitle"></summary>
+<button id="identify" disabled data-t="identify"></button>
+</div>
+<h2 data-t="orPick"></h2>
+<select id="plant"></select>
+<div class="row"><a class="btn" id="toPlan" href="#water" data-t="toPlan" hidden></a></div>
+</div>
+<div class="panel">
+<h3 data-t="keyTitle"></h3>
 <p class="note" data-t="keyWarn"></p>
 <label><span data-t="key"></span><input id="key" type="password" autocomplete="off" dir="ltr"></label>
 <label><input type="checkbox" id="remember"> <span data-t="remember"></span></label>
 <label><span data-t="model"></span><input id="model" dir="ltr" value="gemini-3.8-flash"></label>
-</details>
-<p class="small" data-t="orPick"></p>
-<select id="plant"></select>
-</section>
+</div>
+</div>
+</div>
 
-<section>
-<h2 data-t="s2"></h2>
-<p><strong id="name"></strong> <span class="small" id="freq"></span></p>
-<div class="grid">
-<div class="stat"><span data-t="range"></span><b id="vRange" dir="ltr"></b></div>
-<div class="stat"><span data-t="burst"></span><b id="vOn"></b></div>
-<div class="stat"><span data-t="soak"></span><b id="vRest"></b></div>
-<div class="stat">DRY / WET<b id="vAdc" dir="ltr"></b></div>
+<div class="page" id="p-plants">
+<h1 data-t="nPlants"></h1>
+<p class="lead" data-t="libLead"></p>
+<label><span data-t="search"></span><input id="search" type="search"></label>
+<div class="row filters" id="filters"></div>
+<div class="plants" id="list"></div>
 </div>
-<div class="grid">
+
+<div class="page" id="p-water">
+<h1 id="name"></h1>
+<p class="lead" id="freq"></p>
+<p id="care"></p>
+<div class="cols">
+<div class="potbox"></div>
+<div>
+<div class="stats two">
+<div><span data-t="range"></span><b id="vRange" dir="ltr"></b></div>
+<div><span data-t="burst"></span><b id="vOn"></b></div>
+<div><span data-t="soak"></span><b id="vRest"></b></div>
+<div>DRY / WET<b id="vAdc" dir="ltr"></b></div>
+</div>
 <label><span data-t="pot"></span><input type="number" id="pot" value="1" min="0.1" max="20" step="0.1"></label>
-<label><span data-t="flow"></span><input type="number" id="flow" value="20" min="1" max="200" step="1"></label>
-</div>
+<label><span data-t="flow"></span><input type="number" id="flow" value="20" min="1" max="200"></label>
 <details>
 <summary data-t="manual"></summary>
-<div class="grid">
 <label>DRY_THRESHOLD<input type="number" id="dry" min="1" max="4095"></label>
 <label>WET_THRESHOLD<input type="number" id="wet" min="0" max="4094"></label>
 <label>PUMP_ON_SECONDS<input type="number" id="on" min="1" max="15"></label>
 <label>PUMP_REST_SECONDS<input type="number" id="rest" min="1" max="600"></label>
-</div>
 </details>
-</section>
-
-<section>
-<h2 data-t="s3"></h2>
-<div class="row">
-<button id="ble" data-t="ble"></button>
-<button class="alt" id="usb" data-t="usb"></button>
-<button id="send" disabled data-t="send"></button>
+<div class="row"><button id="send" disabled data-t="send"></button><a href="#device" data-t="toDevice"></a></div>
 </div>
-<p id="status" role="status"></p>
-<p class="small" data-t="support"></p>
-<div class="stat"><span data-t="live"></span><b id="live">-</b></div>
-<details>
-<summary data-t="calTitle"></summary>
-<p class="small" data-t="calHelp"></p>
-<div class="grid">
-<label><span data-t="dryRaw"></span><input type="number" id="dryRaw" value="3200" min="0" max="4095"></label>
-<label><span data-t="wetRaw"></span><input type="number" id="wetRaw" value="1200" min="0" max="4095"></label>
 </div>
-<div class="row"><button class="alt" id="setDry" data-t="setDry"></button><button class="alt" id="setWet" data-t="setWet"></button></div>
-</details>
-</section>
+</div>
 
-<section>
-<h2 data-t="s4"></h2>
-<p class="small" data-t="codeHelp"></p>
+<div class="page" id="p-device">
+<h1 data-t="nDevice"></h1>
+<p class="lead" data-t="support"></p>
+<div class="row"><button id="ble" data-t="ble"></button><button class="alt" id="usb" data-t="usb"></button></div>
+<div class="stats"><div><span data-t="live"></span><b id="live">-</b></div><div><span data-t="moist"></span><b id="livePct">-</b></div></div>
+<h2 data-t="graph"></h2>
+<svg class="chart" id="chart" viewBox="0 0 600 220" preserveAspectRatio="none" role="img"></svg>
+<h2 data-t="calTitle"></h2>
+<ol class="steps"><li data-t="cal1"></li><li data-t="cal2"></li><li data-t="cal3"></li></ol>
+<div class="cols">
+<div><label><span data-t="dryRaw"></span><input type="number" id="dryRaw" value="3200" min="0" max="4095"></label><button class="alt" id="setDry" data-t="setDry"></button></div>
+<div><label><span data-t="wetRaw"></span><input type="number" id="wetRaw" value="1200" min="0" max="4095"></label><button class="alt" id="setWet" data-t="setWet"></button></div>
+</div>
+<h2 data-t="logTitle"></h2>
+<pre id="log"></pre>
+</div>
+
+<div class="page" id="p-code">
+<h1 data-t="nCode"></h1>
+<p class="lead" data-t="codeHelp"></p>
 <div class="row"><button id="copy" data-t="copy"></button><button class="alt" id="download" data-t="download"></button></div>
-<details><summary>main.py</summary><pre id="code"></pre></details>
-</section>
+<pre id="code"></pre>
+</div>
 
-<section>
-<h2 data-t="s5"></h2>
+<div class="page" id="p-hardware">
+<h1 data-t="nHardware"></h1>
+<p class="lead" data-t="hwLead"></p>
+<svg class="wiring panel" viewBox="0 0 640 300" role="img" aria-label="Wiring diagram">
+<g fill="none" stroke="currentColor" stroke-width="2">
+<path d="M190 70H260M190 95H260M190 120H260"/><path d="M400 90H480"/><path d="M425 245H445V135H400"/><path d="M110 215V160"/><path d="M190 140H225V245H240" stroke-dasharray="6 5"/>
+</g>
+<g stroke="none"><rect x="30" y="40" width="160" height="120" rx="10" fill="#0f3b2c"/><rect x="260" y="40" width="140" height="110" rx="10" fill="#a8332a"/><rect x="480" y="60" width="130" height="60" rx="30" fill="#1767c9"/>
+<rect x="30" y="215" width="160" height="60" rx="10" fill="#6b4630"/><rect x="240" y="215" width="110" height="60" rx="10" fill="#3c4a43"/><rect x="425" y="215" width="140" height="60" rx="10" fill="#3c4a43"/></g>
+<g fill="#fff" font-size="15" text-anchor="middle"><text x="110" y="95">ESP32</text><text x="330" y="100">L298N (B)</text><text x="545" y="95">Pump</text><text x="110" y="250">Sensor, GPIO 33</text><text x="295" y="250">RGB LED</text><text x="495" y="250">Power supply</text></g>
+<g fill="currentColor" font-size="12"><text x="196" y="64">27 ENB</text><text x="196" y="89">26 IN3</text><text x="196" y="114">25 IN4</text><text x="405" y="82">OUT3/4</text><text x="450" y="185">VIN / GND</text><text x="196" y="210">17 18 19</text></g>
+</svg>
+<p class="small" data-t="hwNote"></p>
+<h2 data-t="pins"></h2>
 <table dir="ltr">
-<tr><td>Controller</td><td>ESP32, MicroPython</td></tr>
-<tr><td>L298N, channel B</td><td>ENB 27, IN3 26, IN4 25</td></tr>
-<tr><td>Soil sensor (ADC)</td><td>GPIO 33, ATTN_11DB</td></tr>
+<tr><th>Part</th><th>Pins</th></tr>
+<tr><td>L298N channel B</td><td>ENB 27, IN3 26, IN4 25</td></tr>
+<tr><td>Soil sensor (ADC, ATTN_11DB)</td><td>GPIO 33</td></tr>
 <tr><td>RGB LED</td><td>G 17, B 18, R 19</td></tr>
 </table>
-<p data-t="leds"></p>
+<h2 data-t="leds"></h2>
+<table><tbody id="ledTable"></tbody></table>
 <h2 data-t="fix"></h2>
-<ul id="trouble"></ul>
-</section>
-</main>
+<div id="trouble"></div>
+</div>
 
+<div class="page" id="p-how">
+<h1 data-t="nHow"></h1>
+<p class="lead" data-t="howLead"></p>
+<div id="explain"></div>
+<h2 data-t="simTitle"></h2>
+<p data-t="simHelp"></p>
+<svg class="chart" id="sim" viewBox="0 0 600 220" preserveAspectRatio="none" role="img"></svg>
+<p id="simState" aria-live="polite"></p>
+<label><span data-t="simSpeed"></span><input type="range" id="simDry" min="1" max="6" value="2"></label>
+<div class="row"><button id="simRun"></button><button class="alt" id="simReset" data-t="reset"></button></div>
+</div>
+
+<div class="page" id="p-about">
+<h1 data-t="nAbout"></h1>
+<p class="lead" data-t="aboutLead"></p>
+<div id="aboutBody"></div>
+</div>
+</main>
+</div>
+<p id="status" role="status"></p>
 <script type="text/plain" id="fw">from machine import ADC, Pin
 import time
 import sys
@@ -422,62 +535,128 @@ finally:
 "use strict";
 const $ = id => document.getElementById(id);
 const T = {
-he:{intro:"צלמו את הצמח או בחרו אותו מהרשימה, ושלחו את הגדרות ההשקיה למכשיר שעל העציץ.",
-s1:"1. איזה צמח?",camera:"צילום",upload:"העלאת תמונה",identify:"זיהוי הצמח בעזרת AI",keyTitle:"הגדרות AI (רשות)",
-keyWarn:"תנאי Gemini API מחייבים גיל 18 ומעלה, ואוסרים שימוש באתר שצפוי שקטינים ישתמשו בו. בלי מפתח אפשר לבחור צמח מהרשימה. לעולם אל תכתבו מפתח בתוך הקוד או ב-GitHub. התמונה נשלחת ל-Google.",
-key:"מפתח Gemini API",remember:"לזכור את המפתח בדפדפן הזה (לא במחשב משותף)",model:"שם המודל",orPick:"או בחרו מהרשימה (עובד בלי מפתח):",choose:"בחרו צמח",
-s2:"2. תוכנית ההשקיה",range:"טווח לחות",burst:"זמן שאיבה",soak:"המתנה בין שאיבות",sec:"שניות",pot:"נפח העציץ (ליטר)",flow:"ספיקת המשאבה (מ\"ל לשנייה)",manual:"עריכה ידנית",
-s3:"3. שליחה למכשיר",ble:"חיבור Bluetooth",usb:"חיבור USB",send:"שליחה למכשיר",support:"Bluetooth: Chrome או Edge באנדרואיד ובמחשב. USB: Chrome או Edge במחשב (סגרו קודם את Thonny). אייפון אינו נתמך.",
-live:"קריאת החיישן כעת",calTitle:"כיול החיישן (חשוב)",calHelp:"התחברו למכשיר. כשהחיישן יבש באוויר לחצו \"שמירה כיבש\". כשהוא בכוס מים (רק עד הקו, בלי להרטיב את האלקטרוניקה) לחצו \"שמירה כרטוב\".",dryRaw:"ערך ביבש (0%)",wetRaw:"ערך במים (100%)",setDry:"שמירה כיבש",setWet:"שמירה כרטוב",
-s4:"קוד המכשיר",codeHelp:"פעם אחת: שמרו את הקובץ על ה-ESP32 בשם main.py בעזרת Thonny. אחר כך שולחים הגדרות מהאתר בלי להעלות קוד שוב.",copy:"העתקה",download:"הורדת main.py",
-s5:"חומרה",leds:"נורה: אדום = שואב, צהוב = ממתין, ירוק = הגיע ללחות הרצויה, סגול = תקלה (חיישן, או 10 שאיבות בלי שהאדמה נרטבה).",fix:"המשאבה חלשה או רועשת?",
-trouble:["רעש בלי מים: אוויר במשאבה או בצינור. הטביעו את הכניסה במים (אם המשאבה טבולה, את כולה) ואל תריצו על יבש.","זרימה חלשה: בדקו כיפוף בצינור, לכלוך בפתח, ואת המדחף.","נעצרת או מאתחלת את הבקר: מדדו את מתח המשאבה בזמן עבודה. L298N מפיל בערך 2 וולט, ודרוש ספק שמספיק לזרם המשאבה.","להפעלה דיגיטלית הסירו את הג'מפר מ-ENB וחברו ל-GPIO 27. חברו אדמה משותפת לספק, ל-L298N ול-ESP32.","בדיקה: חברו את המשאבה ישירות לספק במתח הנקוב שלה. אם היא עדיין חלשה, הבעיה במשאבה."],
+he:{nHome:"בית",nIdentify:"זיהוי צמח",nPlants:"ספריית צמחים",nWater:"תוכנית השקיה",nDevice:"המכשיר",nCode:"קוד",nHardware:"חומרה ותקלות",nHow:"איך זה עובד",nAbout:"על הפרויקט",
+hero:"העציץ יודע מתי הוא צמא",intro:"מצלמים את הצמח, מקבלים תוכנית השקיה, ושולחים אותה למכשיר שעל העציץ.",start:"זיהוי הצמח שלי",seeHow:"איך זה עובד",st1:"מצלמים את הצמח או בוחרים אותו מהספרייה",st2:"בודקים את טווח הלחות וזמן השאיבה",st3:"שולחים למכשיר ב-Bluetooth או USB",
+potNone:"בחרו צמח כדי לראות את טווח היעד",potTarget:"טווח יעד",potNow:"לחות עכשיו",
+idLead:"צלמו את הצמח כולו באור טוב. אפשר גם לבחור אותו מהרשימה.",camera:"צילום",upload:"העלאת תמונה",identify:"זיהוי בעזרת AI",orPick:"בחירה מהרשימה",toPlan:"לתוכנית ההשקיה",keyTitle:"הגדרות AI (רשות)",
+keyWarn:"תנאי Gemini API מחייבים גיל 18 ומעלה, ואוסרים שימוש באתר שצפוי שקטינים ישתמשו בו. בלי מפתח אפשר לבחור צמח מהרשימה. לעולם אל תכתבו מפתח בתוך הקוד או ב-GitHub. התמונה נשלחת ל-Google.",key:"מפתח Gemini API",remember:"לזכור את המפתח בדפדפן הזה (לא במחשב משותף)",model:"שם המודל",choose:"בחרו צמח",
+libLead:"ערכי התחלה משוערים. התאימו אותם לפי מה שקורה באדמה.",search:"חיפוש",all:"הכול",catdry:"אוהבים יובש",catmid:"בינוניים",catwet:"אוהבים לחות",use:"בחירה",none:"לא נמצא צמח. נסו שם אחר או זהו אותו בעזרת תמונה.",
+range:"טווח לחות",burst:"זמן שאיבה",soak:"המתנה בין שאיבות",sec:"שניות",pot:"נפח העציץ (ליטר)",flow:"ספיקת המשאבה (מ\"ל לשנייה)",manual:"עריכה ידנית",send:"שליחה למכשיר",toDevice:"חיבור וכיול",
+ble:"חיבור Bluetooth",usb:"חיבור USB",support:"Bluetooth: Chrome או Edge באנדרואיד ובמחשב. USB: Chrome או Edge במחשב (סגרו קודם את Thonny). אייפון אינו נתמך.",live:"קריאת החיישן",moist:"לחות",graph:"לחות לאורך זמן",noData:"התחברו כדי לראות נתונים",
+calTitle:"כיול החיישן",cal1:"מתחברים ומחזיקים את החיישן יבש באוויר, ולוחצים \"שמירה כיבש\"",cal2:"מכניסים את החיישן למים רק עד הקו, בלי להרטיב את האלקטרוניקה",cal3:"לוחצים \"שמירה כרטוב\"",dryRaw:"ערך ביבש (0%)",wetRaw:"ערך במים (100%)",setDry:"שמירה כיבש",setWet:"שמירה כרטוב",logTitle:"יומן תקשורת",
+codeHelp:"פעם אחת: שמרו את הקובץ על ה-ESP32 בשם main.py בעזרת Thonny. אחר כך שולחים הגדרות מהאתר בלי להעלות קוד שוב.",copy:"העתקה",download:"הורדת main.py",
+hwLead:"בקר ESP32, דרייבר L298N, משאבה קטנה, חיישן לחות ונורת RGB.",hwNote:"תרשים עקרוני. חברו אדמה משותפת לספק, ל-L298N ול-ESP32, והסירו את הג'מפר מ-ENB.",pins:"חיבורים",leds:"צבעי הנורה",fix:"תקלות נפוצות",
+ledRows:[["אדום","שואב מים"],["צהוב","ממתין"],["ירוק","הגיע ללחות הרצויה"],["סגול","תקלה: חיישן, או 10 שאיבות בלי שהאדמה נרטבה"]],
+trouble:[["רעש בלי מים","כנראה אוויר במשאבה או בצינור. הטביעו את הכניסה במים (במשאבה טבולה, את כולה) ואל תריצו על יבש."],["זרימה חלשה","בדקו כיפוף בצינור, לכלוך בפתח ואת המדחף."],["המשאבה נעצרת או הבקר מאתחל","מדדו את מתח המשאבה בזמן עבודה. L298N מפיל בערך 2 וולט, והספק חייב להספיק לזרם המשאבה."],["איך יודעים אם המשאבה תקולה","חברו אותה ישירות לספק במתח הנקוב שלה. אם היא עדיין חלשה, הבעיה במשאבה."],["אין חיבור מהאתר","ודאו ש-main.py רץ, ש-Thonny סגור (ב-USB), ושהדפדפן הוא Chrome או Edge."]],
+howLead:"החיישן מודד, הבקר מחליט, והמשאבה משקה במנות קטנות.",
+explain:[["שני ספים","מתחילים להשקות כשהלחות יורדת מתחת לסף היבש, ומפסיקים רק כשמגיעים לסף הרטוב. כך המשאבה לא נדלקת ונכבית ללא הפסקה."],["מנות והמתנה","אחרי כל שאיבה קצרה ממתינים שהמים ייספגו לפני שמודדים שוב."],["סינון רעש","הבקר לוקח 7 מדידות ומשתמש בחציון, כך שמדידה חריגה אחת לא משפיעה."],["בטיחות","אם אחרי 10 שאיבות האדמה לא נרטבה, או שהחיישן נראה מנותק, המשאבה נעצרת."],["במספרים","בחיישן שלנו מספר גבוה אומר אדמה יבשה יותר. הכיול הופך את המספר לאחוזים."]],
+simTitle:"סימולציה",simHelp:"הדגמה מהירה של ההשקיה, לפי הצמח שנבחר. זו הדמיה, לא נתונים מהמכשיר.",simSpeed:"קצב ייבוש",run:"הפעלה",pause:"עצירה",reset:"איפוס",pumping:"המשאבה שואבת",soaking:"המים נספגים",drying:"האדמה מתייבשת",
+aboutLead:"פרויקט אלקטרוניקה ותכנות בתיכון: מערכת השקיה אוטומטית שמתאימה את עצמה לצמח.",
+about:[["הצוות","ירין, אורי וחברי הצוות."],["המטרה","לחסוך ניחושים: כל צמח מקבל טווח לחות משלו, והמכשיר שומר עליו."],["כלים","ESP32 עם MicroPython, אתר סטטי ב-GitHub Pages, ו-Gemini לזיהוי צמחים (רשות)."],["מגבלות","ערכי הצמחים משוערים, והחיבור ב-Bluetooth פתוח לכל מי שקרוב למכשיר."]],
 busy:"מזהה...",noKey:"אין מפתח. הזינו מפתח או בחרו צמח מהרשימה.",notPlant:"לא זוהה צמח בתמונה. נסו תמונה אחרת.",aiErr:"הזיהוי נכשל: ",found:"זוהה. בדקו שהשם נכון לפני השליחה.",unsure:"הזיהוי לא בטוח. בדקו את השם, או בחרו מהרשימה.",
-connected:"מחובר",gone:"החיבור נותק",connErr:"החיבור נכשל: ",unsupported:"הדפדפן הזה לא תומך בחיבור כזה.",sending:"שולח...",sent:"המכשיר אישר וקיבל את ההגדרות.",noAck:"המכשיר לא אישר. בדקו ש-main.py החדש רץ ונסו שוב.",rejected:"המכשיר דחה את הערכים.",invalid:"ערכים לא תקינים: DRY חייב להיות גדול מ-WET, זמן שאיבה 1 עד 15, המתנה 1 עד 600.",badCal:"בכיול, הערך ביבש חייב להיות גדול מהערך במים.",noLive:"אין עדיין קריאה מהחיישן.",copied:"הועתק",copyErr:"ההעתקה נכשלה. השתמשו בהורדה."},
-en:{intro:"Photograph your plant or pick it from the list, then send the watering settings to the device on the pot.",
-s1:"1. Which plant?",camera:"Take photo",upload:"Upload image",identify:"Identify plant with AI",keyTitle:"AI settings (optional)",
-keyWarn:"The Gemini API terms require users to be 18 or older and forbid use in a site likely to be accessed by minors. Without a key, pick a plant from the list. Never put a key in the code or on GitHub. The photo is sent to Google.",
-key:"Gemini API key",remember:"Remember key in this browser (not on shared computers)",model:"Model name",orPick:"Or pick from the list (works without a key):",choose:"Choose a plant",
-s2:"2. Watering plan",range:"Moisture range",burst:"Pump time",soak:"Wait between bursts",sec:"s",pot:"Pot size (liters)",flow:"Pump flow (ml per second)",manual:"Edit manually",
-s3:"3. Send to the device",ble:"Connect Bluetooth",usb:"Connect USB",send:"Send to device",support:"Bluetooth: Chrome or Edge on Android and computers. USB: Chrome or Edge on a computer (close Thonny first). iPhone is not supported.",
-live:"Current sensor reading",calTitle:"Sensor calibration (important)",calHelp:"Connect to the device. With the sensor dry in air press \"Save as dry\". With it in a glass of water (only up to the line, keep the electronics dry) press \"Save as wet\".",dryRaw:"Dry value (0%)",wetRaw:"Water value (100%)",setDry:"Save as dry",setWet:"Save as wet",
-s4:"Device code",codeHelp:"Once: save this file to the ESP32 as main.py using Thonny. After that, send settings from the site without uploading code again.",copy:"Copy",download:"Download main.py",
-s5:"Hardware",leds:"LED: red = pumping, yellow = waiting, green = target reached, magenta = fault (sensor, or 10 bursts without the soil getting wet).",fix:"Weak or noisy pump?",
-trouble:["Noise but no water: air in the pump or tube. Submerge the inlet (the whole pump if submersible) and never run it dry.","Weak flow: check for a kinked tube, dirt in the inlet, and the impeller.","Stops or resets the board: measure pump voltage while running. The L298N drops about 2 V, and the supply must cover the pump current.","For on/off control remove the ENB jumper and wire ENB to GPIO 27. Join the grounds of supply, L298N and ESP32.","Test: connect the pump straight to a supply at its rated voltage. If still weak, the pump is the problem."],
+connected:"מחובר",notConnected:"לא מחובר",gone:"החיבור נותק",connErr:"החיבור נכשל: ",unsupported:"הדפדפן הזה לא תומך בחיבור כזה.",sending:"שולח...",sent:"המכשיר אישר וקיבל את ההגדרות.",noAck:"המכשיר לא אישר. בדקו ש-main.py החדש רץ ונסו שוב.",rejected:"המכשיר דחה את הערכים.",invalid:"ערכים לא תקינים: DRY חייב להיות גדול מ-WET, זמן שאיבה 1 עד 15, המתנה 1 עד 600.",badCal:"בכיול, הערך ביבש חייב להיות גדול מהערך במים.",noLive:"אין עדיין קריאה מהחיישן.",copied:"הועתק",copyErr:"ההעתקה נכשלה. השתמשו בהורדה."},
+en:{nHome:"Home",nIdentify:"Identify",nPlants:"Plant library",nWater:"Watering plan",nDevice:"Device",nCode:"Code",nHardware:"Hardware and fixes",nHow:"How it works",nAbout:"About",
+hero:"A pot that knows when it is thirsty",intro:"Photograph your plant, get a watering plan, and send it to the device on the pot.",start:"Identify my plant",seeHow:"How it works",st1:"Photograph the plant or pick it from the library",st2:"Check the moisture range and pump time",st3:"Send it to the device over Bluetooth or USB",
+potNone:"Pick a plant to see its target range",potTarget:"Target",potNow:"Moisture now",
+idLead:"Take a well lit photo of the whole plant, or pick it from the list.",camera:"Take photo",upload:"Upload image",identify:"Identify with AI",orPick:"Pick from the list",toPlan:"See the watering plan",keyTitle:"AI settings (optional)",
+keyWarn:"The Gemini API terms require users to be 18 or older and forbid use in a site likely to be accessed by minors. Without a key, pick a plant from the list. Never put a key in the code or on GitHub. The photo is sent to Google.",key:"Gemini API key",remember:"Remember key in this browser (not on shared computers)",model:"Model name",choose:"Choose a plant",
+libLead:"These are estimated starting values. Adjust them to what you see in the soil.",search:"Search",all:"All",catdry:"Likes it dry",catmid:"In between",catwet:"Likes it moist",use:"Choose",none:"No plant found. Try another name or identify it from a photo.",
+range:"Moisture range",burst:"Pump time",soak:"Wait between bursts",sec:"s",pot:"Pot size (liters)",flow:"Pump flow (ml per second)",manual:"Edit manually",send:"Send to device",toDevice:"Connect and calibrate",
+ble:"Connect Bluetooth",usb:"Connect USB",support:"Bluetooth: Chrome or Edge on Android and computers. USB: Chrome or Edge on a computer (close Thonny first). iPhone is not supported.",live:"Sensor reading",moist:"Moisture",graph:"Moisture over time",noData:"Connect to see data",
+calTitle:"Calibrate the sensor",cal1:"Connect, hold the sensor dry in air and press \"Save as dry\"",cal2:"Put the sensor in water only up to the line, keeping the electronics dry",cal3:"Press \"Save as wet\"",dryRaw:"Dry value (0%)",wetRaw:"Water value (100%)",setDry:"Save as dry",setWet:"Save as wet",logTitle:"Communication log",
+codeHelp:"Once: save this file to the ESP32 as main.py using Thonny. After that, send settings from the site without uploading code again.",copy:"Copy",download:"Download main.py",
+hwLead:"An ESP32, an L298N driver, a small pump, a soil moisture sensor and an RGB LED.",hwNote:"Simplified diagram. Join the grounds of supply, L298N and ESP32, and remove the ENB jumper.",pins:"Pins",leds:"LED colors",fix:"Common problems",
+ledRows:[["Red","Pumping"],["Yellow","Waiting"],["Green","Target reached"],["Magenta","Fault: sensor, or 10 bursts without the soil getting wet"]],
+trouble:[["Noise but no water","Probably air in the pump or tube. Submerge the inlet (the whole pump if submersible) and never run it dry."],["Weak flow","Check for a kinked tube, dirt in the inlet, and the impeller."],["Pump stops or the board resets","Measure pump voltage while running. The L298N drops about 2 V, and the supply must cover the pump current."],["Is the pump broken?","Connect it straight to a supply at its rated voltage. If still weak, the pump is the problem."],["The site cannot connect","Check main.py is running, Thonny is closed (for USB), and the browser is Chrome or Edge."]],
+howLead:"The sensor measures, the board decides, and the pump waters in small bursts.",
+explain:[["Two thresholds","Watering starts when moisture falls below the dry threshold and stops only at the wet one. This keeps the pump from flickering on and off."],["Burst, then wait","After each short burst the board waits for water to soak in before judging again."],["Noise filter","The board takes 7 readings and uses the median, so one odd reading does not matter."],["Safety","If 10 bursts do not wet the soil, or the sensor looks disconnected, the pump stops."],["The numbers","On our sensor a higher number means drier soil. Calibration turns it into a percentage."]],
+simTitle:"Simulation",simHelp:"A sped up demo of the watering logic for the chosen plant. It is a model, not data from the device.",simSpeed:"Drying speed",run:"Run",pause:"Pause",reset:"Reset",pumping:"Pump is running",soaking:"Water is soaking in",drying:"Soil is drying",
+aboutLead:"A high school electronics and programming project: automatic watering that adapts to the plant.",
+about:[["Team","Yarin, Uri and teammates."],["Goal","Less guessing: each plant gets its own moisture range and the device keeps it there."],["Tools","ESP32 with MicroPython, a static site on GitHub Pages, and optional Gemini plant identification."],["Limits","Plant values are estimates, and anyone near the device can connect over Bluetooth."]],
 busy:"Identifying...",noKey:"No key. Enter one or pick a plant from the list.",notPlant:"No plant found in the photo. Try another.",aiErr:"Identification failed: ",found:"Identified. Check the name before sending.",unsure:"Not sure about this one. Check the name or pick from the list.",
-connected:"Connected",gone:"Disconnected",connErr:"Connection failed: ",unsupported:"This browser does not support that connection.",sending:"Sending...",sent:"The device confirmed the new settings.",noAck:"No confirmation. Check the new main.py is running and try again.",rejected:"The device rejected the values.",invalid:"Invalid values: DRY must be above WET, pump time 1 to 15, wait 1 to 600.",badCal:"Calibration: the dry value must be higher than the water value.",noLive:"No sensor reading yet.",copied:"Copied",copyErr:"Copy failed. Use download."}
+connected:"Connected",notConnected:"Not connected",gone:"Disconnected",connErr:"Connection failed: ",unsupported:"This browser does not support that connection.",sending:"Sending...",sent:"The device confirmed the new settings.",noAck:"No confirmation. Check the new main.py is running and try again.",rejected:"The device rejected the values.",invalid:"Invalid values: DRY must be above WET, pump time 1 to 15, wait 1 to 600.",badCal:"Calibration: the dry value must be higher than the water value.",noLive:"No sensor reading yet.",copied:"Copied",copyErr:"Copy failed. Use download."}
 };
 
-// Starting estimates, not measured data. [en, he, low %, high %, ml per liter of pot, rest s, en freq, he freq]
-const DRYF = ["Let soil dry out; every 2-3 weeks","לתת לאדמה להתייבש; כל 2-3 שבועות"],
-      MIDF = ["When the top soil is dry; about weekly","כשהשכבה העליונה יבשה; בערך פעם בשבוע"],
-      WETF = ["Keep evenly moist; every 1-3 days","לשמור על לחות אחידה; כל 1-3 ימים"];
+// Starting estimates, not measured data.
+// Category defaults: [ml per liter of pot, rest s, en frequency, he frequency]
+const CAT = {
+ dry:[22,60,"Let the soil dry out; every 2 to 3 weeks","לתת לאדמה להתייבש; כל 2 עד 3 שבועות"],
+ mid:[40,45,"When the top soil is dry; about weekly","כשהשכבה העליונה יבשה; בערך פעם בשבוע"],
+ wet:[52,30,"Keep evenly moist; every 1 to 3 days","לשמור על לחות אחידה; כל 1 עד 3 ימים"]};
+const LIGHT = {sun:["Direct sun","שמש ישירה"], bright:["Bright, indirect light","אור חזק לא ישיר"], shade:["Partial shade","חצי צל"]};
+// [en, he, category, low %, high %, light]
 const PLANTS = [
- ["Cactus","קקטוס",10,30,20,60,...DRYF],["Aloe vera","אלוורה",15,35,25,60,...DRYF],["Succulent","סוקולנט",12,32,20,60,...DRYF],
- ["Snake plant","סנסיווריה",15,35,25,60,...DRYF],["ZZ plant","זמיה",18,38,25,60,...DRYF],
- ["Pothos","פוטוס",35,60,40,45,...MIDF],["Monstera","מונסטרה",35,60,45,45,...MIDF],["Spider plant","ירקה (כלורופיטום)",35,60,40,45,...MIDF],
- ["Rosemary","רוזמרין",25,45,30,45,...MIDF],["Geranium","גרניום",30,55,35,45,...MIDF],["Orchid","סחלב",30,50,25,60,...MIDF],
- ["Basil","בזיליקום",45,70,50,30,...WETF],["Mint","נענע",50,75,55,30,...WETF],["Parsley","פטרוזיליה",45,70,50,30,...WETF],
- ["Tomato","עגבנייה",45,70,60,30,...WETF],["Peace lily","ספטיפיליום",50,70,50,30,...WETF],["Fern","שרך",55,75,45,30,...WETF]
+ ["Cactus","קקטוס","dry",10,30,"sun"],["Aloe vera","אלוורה","dry",15,35,"sun"],["Succulent","סוקולנט","dry",12,32,"sun"],["Jade plant","קרסולה","dry",15,35,"sun"],
+ ["Snake plant","סנסיווריה","dry",15,35,"bright"],["ZZ plant","זמיה","dry",18,38,"shade"],["Lavender","לבנדר","dry",20,40,"sun"],
+ ["Pothos","פוטוס","mid",35,60,"bright"],["Monstera","מונסטרה","mid",35,60,"bright"],["Spider plant","ירקה","mid",35,60,"bright"],["Rubber plant","פיקוס גומי","mid",35,55,"bright"],
+ ["Rosemary","רוזמרין","mid",25,45,"sun"],["Sage","מרווה","mid",25,45,"sun"],["Geranium","גרניום","mid",30,55,"sun"],["Orchid","סחלב","mid",30,50,"bright"],["Philodendron","פילודנדרון","mid",35,60,"shade"],
+ ["Basil","בזיליקום","wet",45,70,"sun"],["Mint","נענע","wet",50,75,"shade"],["Parsley","פטרוזיליה","wet",45,70,"bright"],["Coriander","כוסברה","wet",45,70,"bright"],
+ ["Tomato","עגבנייה","wet",45,70,"sun"],["Strawberry","תות","wet",45,70,"sun"],["Peace lily","ספטיפיליום","wet",50,70,"shade"],["Fern","שרך","wet",55,75,"shade"]
 ];
 
-let lang = "he", plan = null, link = null, liveVal = null, waiting = null, photo = null;
+let lang = "he", plan = null, link = null, liveVal = null, waiting = null, photo = null, filter = "all", page = "home";
+const PAGES = ["home","identify","plants","water","device","code","hardware","how","about"];
+const samples = []; // recent sensor readings, raw ADC
 const t = k => T[lang][k];
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const say = msg => { $("status").textContent = msg; };
+const say = msg => { $("status").textContent = msg; clearTimeout(say.timer); if(msg) say.timer = setTimeout(() => $("status").textContent = "", 7000); };
 const num = id => Math.round(Number($(id).value));
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const he = () => lang === "he";
+const pctOf = raw => { const d = num("dryRaw"), w = num("wetRaw"); return d > w ? clamp(Math.round((d - raw) / (d - w) * 100), 0, 100) : null; };
+
+function route(){
+  const next = location.hash.slice(1);
+  page = PAGES.includes(next) ? next : "home";
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id === "p-" + page));
+  $("nav").querySelectorAll("a").forEach(a => a.hash === "#" + page ? a.setAttribute("aria-current","page") : a.removeAttribute("aria-current"));
+  const cur = $("nav").querySelector("[aria-current]");
+  if(cur) cur.scrollIntoView({block:"nearest", inline:"nearest"});
+  document.title = "PlantBot | " + t("n" + page[0].toUpperCase() + page.slice(1));
+  window.scrollTo(0, 0);
+  show();
+  simDraw();
+}
 
 function render(){
   document.documentElement.lang = lang;
-  document.documentElement.dir = lang === "he" ? "rtl" : "ltr";
-  $("lang").textContent = lang === "he" ? "English" : "עברית";
+  document.documentElement.dir = he() ? "rtl" : "ltr";
+  $("lang").textContent = he() ? "English" : "עברית";
+  $("nav").replaceChildren(...PAGES.map(p => el("a", {href:"#" + p, textContent:t("n" + p[0].toUpperCase() + p.slice(1))})));
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
-  $("trouble").replaceChildren(...t("trouble").map(s => Object.assign(document.createElement("li"), {textContent:s})));
+  const pairs = (id, rows, make) => $(id).replaceChildren(...rows.map(make));
+  pairs("trouble", t("trouble"), ([a,b]) => el("details", {}, el("summary", {textContent:a}), el("p", {textContent:b})));
+  pairs("explain", t("explain"), ([a,b]) => el("div", {}, el("h3", {textContent:a}), el("p", {textContent:b})));
+  pairs("aboutBody", t("about"), ([a,b]) => el("div", {}, el("h2", {textContent:a}), el("p", {textContent:b})));
+  pairs("ledTable", t("ledRows"), ([a,b]) => el("tr", {}, el("th", {textContent:a}), el("td", {textContent:b})));
   const sel = $("plant"), was = sel.value;
   sel.replaceChildren(new Option(t("choose"), ""), ...PLANTS.map((p,i) => new Option(`${p[1]} / ${p[0]}`, i)));
   sel.value = was;
+  library();
+  route();
   say("");
   show();
+  simDraw();
+}
+
+function library(){
+  const q = $("search").value.trim().toLowerCase();
+  $("filters").replaceChildren(...["all","dry","mid","wet"].map(f => {
+    const b = el("button", {className:filter === f ? "" : "alt", textContent:t(f === "all" ? f : "cat" + f), onclick:() => { filter = f; library(); }});
+    b.setAttribute("aria-pressed", filter === f);
+    return b;
+  }));
+  const found = PLANTS.map((p,i) => [p,i]).filter(([p]) => (filter === "all" || p[2] === filter) && (p[0] + " " + p[1]).toLowerCase().includes(q));
+  $("list").replaceChildren(...found.map(([p,i]) => {
+    const bar = el("i", {}); bar.style.left = p[3] + "%"; bar.style.width = (p[4] - p[3]) + "%";
+    return el("article", {className:"plant " + p[2]},
+      el("h3", {textContent:p[he() ? 1 : 0]}),
+      el("p", {textContent:`${LIGHT[p[5]][he() ? 1 : 0]}. ${CAT[p[2]][he() ? 3 : 2]}.`}),
+      el("div", {className:"meter"}, bar),
+      el("p", {textContent:`${t("range")}: \u2066${p[3]}-${p[4]}%\u2069`}),
+      el("button", {textContent:t("use"), onclick:() => { $("plant").value = i; $("plant").onchange({target:$("plant")}); location.hash = "water"; }}));
+  }));
+  if(!found.length) $("list").replaceChildren(el("p", {textContent:t("none")}));
 }
 
 // Turns the plant's moisture percentages into ADC values and pump time
@@ -509,22 +688,109 @@ function firmware(){
   return src.replace(/# <CONFIG>[\s\S]*?# <\/CONFIG>/, () => block);
 }
 
+// Target range as the moisture the device will actually use (manual edits included)
+function target(){
+  const c = settings();
+  if(c && pctOf(c.dry) !== null) return [pctOf(c.dry), pctOf(c.wet)];
+  return plan ? [plan.low, plan.high] : null;
+}
+
+function pots(){
+  const range = target(), now = liveVal === null ? null : pctOf(liveVal);
+  document.querySelectorAll(".potbox").forEach(box => {
+    if(!box.firstChild){
+      box.append(el("div", {className:"pot"}, el("i", {className:"wet"}), el("i", {className:"band"}), el("span", {})), el("p", {className:"potcap"}));
+    }
+    const [wet, band, label] = box.querySelector(".pot").children;
+    wet.style.height = (now ?? 0) + "%";
+    band.style.display = range ? "block" : "none";
+    if(range){ band.style.bottom = range[0] + "%"; band.style.height = Math.max(0, range[1] - range[0]) + "%"; }
+    label.textContent = now === null ? "" : now + "%";
+    label.style.bottom = clamp(now ?? 0, 3, 88) + "%";
+    box.querySelector(".potcap").textContent = range
+      ? `${t("potTarget")}: \u2066${range[0]}-${range[1]}%\u2069` + (now === null ? "" : `. ${t("potNow")}: ${now}%`)
+      : t("potNone");
+  });
+}
+
 function show(){
   const c = settings();
-  $("name").textContent = plan ? (lang === "he" ? `${plan.he} (${plan.en})` : plan.en) : t("choose");
-  $("freq").textContent = plan ? (lang === "he" ? plan.freqHe : plan.freqEn) : "";
+  $("name").textContent = plan ? (he() ? `${plan.he} (${plan.en})` : plan.en) : t("nWater");
+  $("freq").textContent = plan ? (he() ? plan.freqHe : plan.freqEn) : t("potNone");
+  $("care").textContent = plan?.light ? LIGHT[plan.light][he() ? 1 : 0] : "";
   $("vRange").textContent = plan ? `${plan.low}-${plan.high}%` : "-";
   $("vOn").textContent = c ? `${c.on} ${t("sec")}` : "-";
   $("vRest").textContent = c ? `${c.rest} ${t("sec")}` : "-";
   $("vAdc").textContent = c ? `${c.dry} / ${c.wet}` : "-";
   $("code").textContent = firmware();
   $("send").disabled = !(c && link);
+  $("toPlan").hidden = !plan;
+  $("conn").textContent = t(link ? "connected" : "notConnected");
+  $("simRun").textContent = t(sim.timer ? "pause" : "run");
+  if(liveVal === null) $("livePct").textContent = "-";
+  pots();
+  drawChart($("chart"), samples.map(pctOf).filter(v => v !== null), target(), t("noData"));
 }
+
+function drawChart(svg, values, range, empty){
+  const y = v => 210 - v * 2, W = svg.clientWidth || 600;
+  svg.setAttribute("viewBox", `0 0 ${W} 220`);
+  let out = "";
+  if(range) out += `<rect x="0" y="${y(range[1])}" width="${W}" height="${Math.max(0, y(range[0]) - y(range[1]))}" fill="#d6f25c" opacity=".35"/>`;
+  for(const g of [0,50,100]) out += `<line x1="0" x2="${W}" y1="${y(g)}" y2="${y(g)}" stroke="currentColor" opacity=".15"/><text x="4" y="${y(g) - 3}" font-size="11" fill="currentColor">${g}%</text>`;
+  if(values.length > 1) out += `<polyline fill="none" stroke="#1767c9" stroke-width="3" vector-effect="non-scaling-stroke" points="${values.map((v,i) => `${i * W / 119},${y(v)}`).join(" ")}"/>`;
+  else if(!values.length && empty) out += `<text x="${W/2}" y="80" text-anchor="middle" font-size="15" fill="currentColor">${empty}</text>`;
+  svg.innerHTML = out;
+}
+
+function reading(raw){
+  samples.push(raw);
+  if(samples.length > 120) samples.shift();
+  $("livePct").textContent = pctOf(raw) === null ? "-" : pctOf(raw) + "%";
+  pots();
+  drawChart($("chart"), samples.map(pctOf).filter(v => v !== null), target(), t("noData"));
+}
+
+const lines = [];
+function logLine(s){
+  lines.push(s); if(lines.length > 60) lines.shift();
+  $("log").textContent = lines.join("\n");
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+// ---- Simulation (a model for explaining the logic, not device data) ----
+const sim = {timer:null, m:60, watering:false, step:0, data:[]};
+const simRange = () => target() || [35, 60];
+function simDraw(state){
+  drawChart($("sim"), sim.data, simRange());
+  $("simState").textContent = state ? `${t(state)} (${Math.round(sim.m)}%)` : "";
+}
+function simTick(){
+  if(page !== "how") return;
+  const [low, high] = simRange();
+  if(!sim.watering && sim.m <= low){ sim.watering = true; sim.step = 0; }
+  if(sim.watering && sim.m >= high) sim.watering = false;
+  let state = "drying";
+  if(sim.watering){
+    const pumping = sim.step++ % 8 < 3; // 3 ticks pump, 5 ticks soak
+    state = pumping ? "pumping" : "soaking";
+    if(pumping) sim.m += 3;
+  }
+  sim.m = clamp(sim.m - Number($("simDry").value) * .25, 0, 100);
+  sim.data.push(sim.m); if(sim.data.length > 120) sim.data.shift();
+  simDraw(state);
+}
+$("simRun").onclick = () => { if(sim.timer){ clearInterval(sim.timer); sim.timer = null; } else sim.timer = setInterval(simTick, 200); show(); };
+$("simReset").onclick = () => { Object.assign(sim, {m:60, watering:false, data:[]}); simDraw(); };
 
 $("plant").onchange = e => {
   const p = PLANTS[e.target.value];
-  plan = p ? {en:p[0], he:p[1], low:p[2], high:p[3], mlPerL:p[4], rest:p[5], freqEn:p[6], freqHe:p[7]} : null;
-  if(!plan) ["dry","wet","on","rest"].forEach(id => $(id).value = "");
+  if(p){
+    const [mlPerL, rest, freqEn, freqHe] = CAT[p[2]];
+    plan = {en:p[0], he:p[1], low:p[3], high:p[4], light:p[5], mlPerL, rest, freqEn, freqHe};
+  } else {
+    plan = null; ["dry","wet","on","rest"].forEach(id => $(id).value = "");
+  }
   say("");
   compute();
 };
@@ -595,15 +861,16 @@ $("key").onchange = $("remember").onchange = saveKey;
 // ---- Device connection ----
 function onLine(line){
   line = line.trim();
+  logLine(line);
   const m = line.match(/^(?:V:|ADC: )(\d+)/);
-  if(m){ liveVal = Number(m[1]); $("live").textContent = liveVal; }
+  if(m){ liveVal = Number(m[1]); $("live").textContent = liveVal; reading(liveVal); }
   else if(waiting && (line === "OK" || line.startsWith("ERR"))) waiting(line);
 }
 function lineReader(){
   let buf = "";
   return chunk => { buf += chunk; const parts = buf.split("\n"); buf = parts.pop(); parts.forEach(onLine); };
 }
-function dropped(){ link = null; liveVal = null; $("live").textContent = "-"; say(t("gone")); show(); }
+function dropped(){ link = null; liveVal = null; $("live").textContent = "-"; samples.length = 0; say(t("gone")); show(); }
 
 async function closeLink(){
   const old = link; link = null;
@@ -665,12 +932,14 @@ $("send").onclick = async () => {
   try{
     const answer = new Promise(resolve => { const timer = setTimeout(() => resolve(null), 6000); waiting = v => { clearTimeout(timer); resolve(v); }; });
     // Leading newline clears any half-received line on the device
+    logLine("> CFG " + JSON.stringify(c));
     await link.write("\nCFG " + JSON.stringify(c) + "\n");
     const a = await answer;
     say(t(a === "OK" ? "sent" : a ? "rejected" : "noAck"));
   }catch(err){ say(t("connErr") + err.message); }
   finally{ waiting = null; $("send").disabled = !(link && settings()); }
 };
+
 
 // ---- Inputs and code export ----
 ["pot","flow","dryRaw","wetRaw"].forEach(id => $(id).onchange = () => { store(id, $(id).value); say(""); compute(); });
@@ -684,7 +953,9 @@ $("download").onclick = () => {
   const a = Object.assign(document.createElement("a"), {href:URL.createObjectURL(new Blob([firmware()], {type:"text/x-python"})), download:"main.py"});
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
-$("lang").onclick = () => { lang = lang === "he" ? "en" : "he"; render(); };
+$("lang").onclick = () => { lang = he() ? "en" : "he"; render(); };
+$("search").oninput = library;
+window.addEventListener("hashchange", route);
 
 ["pot","flow","dryRaw","wetRaw"].forEach(id => { const v = read(id); if(v) $(id).value = v; });
 const savedKey = read("key");
