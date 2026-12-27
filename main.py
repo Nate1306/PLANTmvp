@@ -6,39 +6,45 @@ import json
 import struct
 import bluetooth
 
-# --- חיבורי חומרה (ערוץ B ב-L298N: ENB=27, IN3=26, IN4=25) ---
+# --- חיבורים (L298N ערוץ B) ---
+ENB_PIN = 27
+IN3_PIN = 26
+IN4_PIN = 25
+MOISTURE_PIN = 33
+
 rgb_g = Pin(17, Pin.OUT)
 rgb_b = Pin(18, Pin.OUT)
 rgb_r = Pin(19, Pin.OUT)
 
-moisture_adc = ADC(Pin(33))
-moisture_adc.atten(ADC.ATTN_11DB)
+enb = Pin(ENB_PIN, Pin.OUT)
+in3 = Pin(IN3_PIN, Pin.OUT)
+in4 = Pin(IN4_PIN, Pin.OUT)
 
-pump_enb = Pin(27, Pin.OUT)
-in3 = Pin(26, Pin.OUT)
-in4 = Pin(25, Pin.OUT)
+adc = ADC(Pin(MOISTURE_PIN))
+adc.atten(ADC.ATTN_11DB)
 
-# --- הגדרות (האתר ממלא את הערכים בקטע הזה) ---
+# --- הגדרות סף ומחזורי השקיה (האתר ממלא את הקטע הזה) ---
 # <CONFIG>
 PLANT_NAME = "default"
-DRY_THRESHOLD = 2600
-WET_THRESHOLD = 1500
-PUMP_ON_SECONDS = 6
-PUMP_REST_SECONDS = 3
+DRY_THRESHOLD = 2600     # ערך ADC שמעליו האדמה נחשבת יבשה ומתחילה השקיה
+WET_THRESHOLD = 1500     # ערך ADC שממנו ומטה האדמה מספיק רטובה לעצירה
+ON_MS = 5000             # זמן הפעלה רצוף לפני מנוחה קצרה
+REST_MS = 3000           # מנוחה קצרה אם עדיין יבש
 # </CONFIG>
-LOOP_SLEEP_SECONDS = 1
+LOOP_SLEEP_S = 1
 
 # בטיחות: אחרי כל כך הרבה מחזורי השקיה בלי להגיע ל-WET עוצרים
 MAX_BURSTS = 10
 
 CONFIG_FILE = "config.json"
 # הגדרות שמורות תקפות רק לאותה גרסה של main.py
-BASE = [DRY_THRESHOLD, WET_THRESHOLD, PUMP_ON_SECONDS, PUMP_REST_SECONDS]
+BASE = [DRY_THRESHOLD, WET_THRESHOLD, ON_MS, REST_MS]
 
 watering = False
+pump_running = False
 fault = False
 bursts = 0
-last_toggle = time.ticks_ms()
+last_switch_ms = time.ticks_ms()
 
 
 def set_rgb(r, g, b):
@@ -50,44 +56,45 @@ def set_rgb(r, g, b):
 def pump_on():
     in3.value(0)
     in4.value(1)
-    pump_enb.value(1)
+    enb.value(1)
 
 
 def pump_off():
-    pump_enb.value(0)
+    enb.value(0)
     in3.value(0)
     in4.value(0)
 
 
-def read_moisture():
-    samples = []
+def read_adc_median():
+    vals = []
     for _ in range(7):
         try:
-            samples.append(moisture_adc.read())
+            vals.append(adc.read())
         except Exception:
             pass
         time.sleep_ms(10)
-    if not samples:
+    if not vals:
         return None
-    samples.sort()
-    return samples[len(samples) // 2]
+    vals.sort()
+    return vals[len(vals) // 2]
 
 
 # --- קבלת הגדרות מהאתר ---
 def apply_config(c):
     global PLANT_NAME, DRY_THRESHOLD, WET_THRESHOLD
-    global PUMP_ON_SECONDS, PUMP_REST_SECONDS, watering, fault, bursts
+    global ON_MS, REST_MS, watering, pump_running, fault, bursts
     dry = int(c["dry"])
     wet = int(c["wet"])
-    on = int(c["on"])
-    rest = int(c["rest"])
-    if not (0 <= wet < dry <= 4095 and 1 <= on <= 15 and 1 <= rest <= 600):
+    on = int(c["on_ms"])
+    rest = int(c["rest_ms"])
+    if not (0 <= wet < dry <= 4095 and 1000 <= on <= 15000 and 1000 <= rest <= 600000):
         raise ValueError("value out of range")
     PLANT_NAME = str(c.get("name", "plant"))[:30]
     DRY_THRESHOLD, WET_THRESHOLD = dry, wet
-    PUMP_ON_SECONDS, PUMP_REST_SECONDS = on, rest
+    ON_MS, REST_MS = on, rest
     pump_off()
     watering = False
+    pump_running = False
     fault = False
     bursts = 0
 
@@ -227,85 +234,103 @@ def wait(seconds):
         time.sleep_ms(100)
 
 
+# מצב לאתר: I רגיל, P שואב, R מנוחה, F תקלה, S בעיית חיישן
+def state_code():
+    if fault:
+        return "F"
+    if not watering:
+        return "I"
+    return "P" if pump_running else "R"
+
+
 def step():
-    global watering, fault, bursts, last_toggle
-    val = read_moisture()
+    global watering, pump_running, fault, bursts, last_switch_ms
+    raw = read_adc_median()
     now = time.ticks_ms()
 
-    if val is None:
+    if raw is None:
         pump_off()
+        pump_running = False
         print("ADC read error")
-        set_rgb(1, 0, 1)
         return
 
-    ble_reply("V:%d" % val)
-
     # קריאה בקצה הטווח = כנראה חיישן מנותק
-    if val <= 50 or val >= 4090:
+    if raw <= 50 or raw >= 4090:
         pump_off()
         watering = False
+        pump_running = False
         set_rgb(1, 0, 1)
-        print("ADC:", val, "check sensor wiring")
+        ble_reply("V:%d,S" % raw)
+        print("ADC:", raw, "| check sensor wiring")
         return
 
     if fault:
         pump_off()
         set_rgb(1, 0, 1)
 
-    elif not watering and val >= DRY_THRESHOLD:
+    # כניסה למצב השקיה רק כשהאדמה יבשה מספיק
+    elif not watering and raw >= DRY_THRESHOLD:
         watering = True
+        pump_running = True
         bursts = 1
-        last_toggle = now
+        last_switch_ms = now
         pump_on()
         set_rgb(1, 0, 0)
 
-    elif watering and val <= WET_THRESHOLD:
+    # יציאה מהשקיה רק כשמגיעים לסף הרטיבות
+    elif watering and raw <= WET_THRESHOLD:
         watering = False
-        last_toggle = now
+        pump_running = False
         pump_off()
         set_rgb(0, 1, 0)
 
+    # בתוך מצב השקיה: הפעלה במחזורים עם מנוחה קצרה
     elif watering:
-        elapsed_s = time.ticks_diff(now, last_toggle) / 1000
-        if elapsed_s < PUMP_ON_SECONDS:
-            pump_on()
-            set_rgb(1, 0, 0)
-        elif elapsed_s < PUMP_ON_SECONDS + PUMP_REST_SECONDS:
+        elapsed = time.ticks_diff(now, last_switch_ms)
+        if pump_running and elapsed >= ON_MS:
+            pump_running = False
+            last_switch_ms = now
             pump_off()
             set_rgb(1, 1, 0)
-        elif bursts >= MAX_BURSTS:
-            fault = True
-            watering = False
-            pump_off()
-            set_rgb(1, 0, 1)
-        else:
-            bursts += 1
-            last_toggle = now
-            pump_on()
-            set_rgb(1, 0, 0)
+        elif not pump_running and elapsed >= REST_MS:
+            if bursts >= MAX_BURSTS:
+                fault = True
+                watering = False
+                pump_off()
+                set_rgb(1, 0, 1)
+            else:
+                bursts += 1
+                pump_running = True
+                last_switch_ms = now
+                pump_on()
+                set_rgb(1, 0, 0)
 
+    # מצב רגיל (לא יבש ולא רטוב מספיק לכיבוי)
     else:
         pump_off()
-        set_rgb(1, 1, 0)
+        set_rgb(0, 1, 0)
 
-    print("ADC:", val, "watering:", watering, "DRY:", DRY_THRESHOLD,
-          "WET:", WET_THRESHOLD, "fault:", fault)
+    ble_reply("V:%d,%s" % (raw, state_code()))
+    print("ADC:", raw, "| watering:", watering, "| pump:", "ON" if pump_running else "OFF",
+          "| fault:", fault)
 
 
 pump_off()
-set_rgb(0, 0, 0)
+set_rgb(0, 0, 1)
 load_config()
+print("Sensor irrigation mode started")
 
 try:
     while True:
         try:
             step()
-            # בזמן שאיבה בודקים כל חצי שנייה, כדי לעצור בזמן
-            wait(0.5 if watering else LOOP_SLEEP_SECONDS)
+            # בזמן השקיה בודקים כל חצי שנייה, כדי לעצור בזמן
+            wait(0.5 if watering else LOOP_SLEEP_S)
         except Exception as e:
-            pump_off()
             print("Loop error:", e)
+            pump_off()
+            pump_running = False
             set_rgb(1, 0, 1)
-            time.sleep(LOOP_SLEEP_SECONDS)
+            time.sleep(LOOP_SLEEP_S)
 finally:
     pump_off()

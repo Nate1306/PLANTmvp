@@ -58,6 +58,8 @@ label.btn{margin:0;color:var(--on)}label.btn.alt{color:var(--green)}label.btn:fo
 .switch{display:flex;gap:10px;align-items:center;margin-bottom:24px;max-width:420px}
 .switch label{margin:0;white-space:nowrap}
 .plant.active{outline:3px solid var(--green)}.plant .big{font:2.2rem var(--head);margin:4px 0}
+.led{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid var(--mute);margin-inline-end:8px;vertical-align:-3px}
+.devstate{text-align:center}
 .steps{padding:0;list-style:none;counter-reset:s;display:grid;gap:14px}
 .steps li{counter-increment:s;display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:center}
 .steps li::before{content:counter(s);width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--leaf);color:var(--lime);font:1.3rem var(--head)}
@@ -161,7 +163,7 @@ nav{flex-direction:row;overflow-x:auto}
 <p class="lead" id="freq"></p>
 <p id="care"></p>
 <div class="cols">
-<div class="potbox"></div>
+<div><div class="potbox"></div><p class="devstate" aria-live="polite"><span class="led"></span><span data-t="stateLabel"></span> <b>-</b></p></div>
 <div>
 <div class="stats two">
 <div><span data-t="range"></span><b id="vRange" dir="ltr"></b></div>
@@ -175,8 +177,8 @@ nav{flex-direction:row;overflow-x:auto}
 <summary data-t="manual"></summary>
 <label>DRY_THRESHOLD<input type="number" id="dry" min="1" max="4095"></label>
 <label>WET_THRESHOLD<input type="number" id="wet" min="0" max="4094"></label>
-<label>PUMP_ON_SECONDS<input type="number" id="on" min="1" max="15"></label>
-<label>PUMP_REST_SECONDS<input type="number" id="rest" min="1" max="600"></label>
+<label>ON_MS<input type="number" id="on" min="1000" max="15000" step="500"></label>
+<label>REST_MS<input type="number" id="rest" min="1000" max="600000" step="1000"></label>
 </details>
 <div class="row"><button id="send" disabled data-t="send"></button><a href="#device" data-t="toDevice"></a></div>
 </div>
@@ -188,6 +190,7 @@ nav{flex-direction:row;overflow-x:auto}
 <p class="lead" data-t="support"></p>
 <div class="row"><button id="ble" data-t="ble"></button><button class="alt" id="usb" data-t="usb"></button></div>
 <div class="stats"><div><span data-t="live"></span><b id="live">-</b></div><div><span data-t="moist"></span><b id="livePct">-</b></div></div>
+<p class="devstate" aria-live="polite"><span class="led"></span><span data-t="stateLabel"></span> <b>-</b></p>
 <h2 data-t="graph"></h2>
 <svg class="chart" id="chart" viewBox="0 0 600 220" preserveAspectRatio="none" role="img"></svg>
 <h2 data-t="calTitle"></h2>
@@ -240,7 +243,7 @@ nav{flex-direction:row;overflow-x:auto}
 <h2 data-t="simTitle"></h2>
 <p data-t="simHelp"></p>
 <svg class="chart" id="sim" viewBox="0 0 600 220" preserveAspectRatio="none" role="img"></svg>
-<p id="simState" aria-live="polite"></p>
+<p><span class="led" id="simLed"></span><span id="simState" aria-live="polite"></span></p>
 <label><span data-t="simSpeed"></span><input type="range" id="simDry" min="1" max="6" value="2"></label>
 <div class="row"><button id="simRun"></button><button class="alt" id="simReset" data-t="reset"></button></div>
 </div>
@@ -261,39 +264,45 @@ import json
 import struct
 import bluetooth
 
-# --- חיבורי חומרה (ערוץ B ב-L298N: ENB=27, IN3=26, IN4=25) ---
+# --- חיבורים (L298N ערוץ B) ---
+ENB_PIN = 27
+IN3_PIN = 26
+IN4_PIN = 25
+MOISTURE_PIN = 33
+
 rgb_g = Pin(17, Pin.OUT)
 rgb_b = Pin(18, Pin.OUT)
 rgb_r = Pin(19, Pin.OUT)
 
-moisture_adc = ADC(Pin(33))
-moisture_adc.atten(ADC.ATTN_11DB)
+enb = Pin(ENB_PIN, Pin.OUT)
+in3 = Pin(IN3_PIN, Pin.OUT)
+in4 = Pin(IN4_PIN, Pin.OUT)
 
-pump_enb = Pin(27, Pin.OUT)
-in3 = Pin(26, Pin.OUT)
-in4 = Pin(25, Pin.OUT)
+adc = ADC(Pin(MOISTURE_PIN))
+adc.atten(ADC.ATTN_11DB)
 
-# --- הגדרות (האתר ממלא את הערכים בקטע הזה) ---
+# --- הגדרות סף ומחזורי השקיה (האתר ממלא את הקטע הזה) ---
 # <CONFIG>
 PLANT_NAME = "default"
-DRY_THRESHOLD = 2600
-WET_THRESHOLD = 1500
-PUMP_ON_SECONDS = 6
-PUMP_REST_SECONDS = 3
+DRY_THRESHOLD = 2600     # ערך ADC שמעליו האדמה נחשבת יבשה ומתחילה השקיה
+WET_THRESHOLD = 1500     # ערך ADC שממנו ומטה האדמה מספיק רטובה לעצירה
+ON_MS = 5000             # זמן הפעלה רצוף לפני מנוחה קצרה
+REST_MS = 3000           # מנוחה קצרה אם עדיין יבש
 # </CONFIG>
-LOOP_SLEEP_SECONDS = 1
+LOOP_SLEEP_S = 1
 
 # בטיחות: אחרי כל כך הרבה מחזורי השקיה בלי להגיע ל-WET עוצרים
 MAX_BURSTS = 10
 
 CONFIG_FILE = "config.json"
 # הגדרות שמורות תקפות רק לאותה גרסה של main.py
-BASE = [DRY_THRESHOLD, WET_THRESHOLD, PUMP_ON_SECONDS, PUMP_REST_SECONDS]
+BASE = [DRY_THRESHOLD, WET_THRESHOLD, ON_MS, REST_MS]
 
 watering = False
+pump_running = False
 fault = False
 bursts = 0
-last_toggle = time.ticks_ms()
+last_switch_ms = time.ticks_ms()
 
 
 def set_rgb(r, g, b):
@@ -305,44 +314,45 @@ def set_rgb(r, g, b):
 def pump_on():
     in3.value(0)
     in4.value(1)
-    pump_enb.value(1)
+    enb.value(1)
 
 
 def pump_off():
-    pump_enb.value(0)
+    enb.value(0)
     in3.value(0)
     in4.value(0)
 
 
-def read_moisture():
-    samples = []
+def read_adc_median():
+    vals = []
     for _ in range(7):
         try:
-            samples.append(moisture_adc.read())
+            vals.append(adc.read())
         except Exception:
             pass
         time.sleep_ms(10)
-    if not samples:
+    if not vals:
         return None
-    samples.sort()
-    return samples[len(samples) // 2]
+    vals.sort()
+    return vals[len(vals) // 2]
 
 
 # --- קבלת הגדרות מהאתר ---
 def apply_config(c):
     global PLANT_NAME, DRY_THRESHOLD, WET_THRESHOLD
-    global PUMP_ON_SECONDS, PUMP_REST_SECONDS, watering, fault, bursts
+    global ON_MS, REST_MS, watering, pump_running, fault, bursts
     dry = int(c["dry"])
     wet = int(c["wet"])
-    on = int(c["on"])
-    rest = int(c["rest"])
-    if not (0 <= wet < dry <= 4095 and 1 <= on <= 15 and 1 <= rest <= 600):
+    on = int(c["on_ms"])
+    rest = int(c["rest_ms"])
+    if not (0 <= wet < dry <= 4095 and 1000 <= on <= 15000 and 1000 <= rest <= 600000):
         raise ValueError("value out of range")
     PLANT_NAME = str(c.get("name", "plant"))[:30]
     DRY_THRESHOLD, WET_THRESHOLD = dry, wet
-    PUMP_ON_SECONDS, PUMP_REST_SECONDS = on, rest
+    ON_MS, REST_MS = on, rest
     pump_off()
     watering = False
+    pump_running = False
     fault = False
     bursts = 0
 
@@ -482,86 +492,104 @@ def wait(seconds):
         time.sleep_ms(100)
 
 
+# מצב לאתר: I רגיל, P שואב, R מנוחה, F תקלה, S בעיית חיישן
+def state_code():
+    if fault:
+        return "F"
+    if not watering:
+        return "I"
+    return "P" if pump_running else "R"
+
+
 def step():
-    global watering, fault, bursts, last_toggle
-    val = read_moisture()
+    global watering, pump_running, fault, bursts, last_switch_ms
+    raw = read_adc_median()
     now = time.ticks_ms()
 
-    if val is None:
+    if raw is None:
         pump_off()
+        pump_running = False
         print("ADC read error")
-        set_rgb(1, 0, 1)
         return
 
-    ble_reply("V:%d" % val)
-
     # קריאה בקצה הטווח = כנראה חיישן מנותק
-    if val <= 50 or val >= 4090:
+    if raw <= 50 or raw >= 4090:
         pump_off()
         watering = False
+        pump_running = False
         set_rgb(1, 0, 1)
-        print("ADC:", val, "check sensor wiring")
+        ble_reply("V:%d,S" % raw)
+        print("ADC:", raw, "| check sensor wiring")
         return
 
     if fault:
         pump_off()
         set_rgb(1, 0, 1)
 
-    elif not watering and val >= DRY_THRESHOLD:
+    # כניסה למצב השקיה רק כשהאדמה יבשה מספיק
+    elif not watering and raw >= DRY_THRESHOLD:
         watering = True
+        pump_running = True
         bursts = 1
-        last_toggle = now
+        last_switch_ms = now
         pump_on()
         set_rgb(1, 0, 0)
 
-    elif watering and val <= WET_THRESHOLD:
+    # יציאה מהשקיה רק כשמגיעים לסף הרטיבות
+    elif watering and raw <= WET_THRESHOLD:
         watering = False
-        last_toggle = now
+        pump_running = False
         pump_off()
         set_rgb(0, 1, 0)
 
+    # בתוך מצב השקיה: הפעלה במחזורים עם מנוחה קצרה
     elif watering:
-        elapsed_s = time.ticks_diff(now, last_toggle) / 1000
-        if elapsed_s < PUMP_ON_SECONDS:
-            pump_on()
-            set_rgb(1, 0, 0)
-        elif elapsed_s < PUMP_ON_SECONDS + PUMP_REST_SECONDS:
+        elapsed = time.ticks_diff(now, last_switch_ms)
+        if pump_running and elapsed >= ON_MS:
+            pump_running = False
+            last_switch_ms = now
             pump_off()
             set_rgb(1, 1, 0)
-        elif bursts >= MAX_BURSTS:
-            fault = True
-            watering = False
-            pump_off()
-            set_rgb(1, 0, 1)
-        else:
-            bursts += 1
-            last_toggle = now
-            pump_on()
-            set_rgb(1, 0, 0)
+        elif not pump_running and elapsed >= REST_MS:
+            if bursts >= MAX_BURSTS:
+                fault = True
+                watering = False
+                pump_off()
+                set_rgb(1, 0, 1)
+            else:
+                bursts += 1
+                pump_running = True
+                last_switch_ms = now
+                pump_on()
+                set_rgb(1, 0, 0)
 
+    # מצב רגיל (לא יבש ולא רטוב מספיק לכיבוי)
     else:
         pump_off()
-        set_rgb(1, 1, 0)
+        set_rgb(0, 1, 0)
 
-    print("ADC:", val, "watering:", watering, "DRY:", DRY_THRESHOLD,
-          "WET:", WET_THRESHOLD, "fault:", fault)
+    ble_reply("V:%d,%s" % (raw, state_code()))
+    print("ADC:", raw, "| watering:", watering, "| pump:", "ON" if pump_running else "OFF",
+          "| fault:", fault)
 
 
 pump_off()
-set_rgb(0, 0, 0)
+set_rgb(0, 0, 1)
 load_config()
+print("Sensor irrigation mode started")
 
 try:
     while True:
         try:
             step()
-            # בזמן שאיבה בודקים כל חצי שנייה, כדי לעצור בזמן
-            wait(0.5 if watering else LOOP_SLEEP_SECONDS)
+            # בזמן השקיה בודקים כל חצי שנייה, כדי לעצור בזמן
+            wait(0.5 if watering else LOOP_SLEEP_S)
         except Exception as e:
-            pump_off()
             print("Loop error:", e)
+            pump_off()
+            pump_running = False
             set_rgb(1, 0, 1)
-            time.sleep(LOOP_SLEEP_SECONDS)
+            time.sleep(LOOP_SLEEP_S)
 finally:
     pump_off()
 </script>
@@ -580,7 +608,7 @@ ble:"חיבור Bluetooth",usb:"חיבור USB",support:"Bluetooth: Chrome או 
 calTitle:"כיול החיישן",cal1:"מתחברים ומחזיקים את החיישן יבש באוויר, ולוחצים \"שמירה כיבש\"",cal2:"מכניסים את החיישן למים רק עד הקו, בלי להרטיב את האלקטרוניקה",cal3:"לוחצים \"שמירה כרטוב\"",dryRaw:"ערך ביבש (0%)",wetRaw:"ערך במים (100%)",setDry:"שמירה כיבש",setWet:"שמירה כרטוב",logTitle:"יומן תקשורת",
 codeHelp:"פעם אחת: שמרו את הקובץ על ה-ESP32 בשם main.py בעזרת Thonny. אחר כך שולחים הגדרות מהאתר בלי להעלות קוד שוב.",copy:"העתקה",download:"הורדת main.py",
 hwLead:"בקר ESP32, דרייבר L298N, משאבה קטנה, חיישן לחות ונורת RGB.",hwNote:"תרשים עקרוני. חברו אדמה משותפת לספק, ל-L298N ול-ESP32, והסירו את הג'מפר מ-ENB.",pins:"חיבורים",leds:"צבעי הנורה",fix:"תקלות נפוצות",
-ledRows:[["אדום","שואב מים"],["צהוב","ממתין"],["ירוק","הגיע ללחות הרצויה"],["סגול","תקלה: חיישן, או 10 שאיבות בלי שהאדמה נרטבה"]],
+ledRows:[["כחול","המכשיר הופעל, לפני הקריאה הראשונה"],["אדום","שואב מים"],["צהוב","מנוחה קצרה בין שאיבות"],["ירוק","לא צריך להשקות כרגע"],["סגול","תקלה: חיישן, שגיאה, או 10 שאיבות בלי שהאדמה נרטבה"]],
 trouble:[["רעש בלי מים","כנראה אוויר במשאבה או בצינור. הטביעו את הכניסה במים (במשאבה טבולה, את כולה) ואל תריצו על יבש."],["זרימה חלשה","בדקו כיפוף בצינור, לכלוך בפתח ואת המדחף."],["המשאבה נעצרת או הבקר מאתחל","מדדו את מתח המשאבה בזמן עבודה. L298N מפיל בערך 2 וולט, והספק חייב להספיק לזרם המשאבה."],["איך יודעים אם המשאבה תקולה","חברו אותה ישירות לספק במתח הנקוב שלה. אם היא עדיין חלשה, הבעיה במשאבה."],["אין חיבור מהאתר","ודאו ש-main.py רץ, ש-Thonny סגור (ב-USB), ושהדפדפן הוא Chrome או Edge."]],
 howLead:"החיישן מודד, הבקר מחליט, והמשאבה משקה במנות קטנות.",
 explain:[["שני ספים","מתחילים להשקות כשהלחות יורדת מתחת לסף היבש, ומפסיקים רק כשמגיעים לסף הרטוב. כך המשאבה לא נדלקת ונכבית ללא הפסקה."],["מנות והמתנה","אחרי כל שאיבה קצרה ממתינים שהמים ייספגו לפני שמודדים שוב."],["סינון רעש","הבקר לוקח 7 מדידות ומשתמש בחציון, כך שמדידה חריגה אחת לא משפיעה."],["בטיחות","אם אחרי 10 שאיבות האדמה לא נרטבה, או שהחיישן נראה מנותק, המשאבה נעצרת."],["במספרים","בחיישן שלנו מספר גבוה אומר אדמה יבשה יותר. הכיול הופך את המספר לאחוזים."]],
@@ -588,8 +616,9 @@ simTitle:"סימולציה",simHelp:"הדגמה מהירה של ההשקיה, ל
 aboutLead:"פרויקט אלקטרוניקה ותכנות בתיכון: מערכת השקיה אוטומטית שמתאימה את עצמה לצמח.",
 about:[["הצוות","ירין, אורי וחברי הצוות."],["המטרה","לחסוך ניחושים: כל צמח מקבל טווח לחות משלו, והמכשיר שומר עליו."],["כלים","ESP32 עם MicroPython, אתר סטטי ב-GitHub Pages, ו-Gemini לזיהוי צמחים (רשות)."],["מגבלות","ערכי הצמחים משוערים, והחיבור ב-Bluetooth פתוח לכל מי שקרוב למכשיר."]],
 machine:"מכשיר נבחר",fleetLead:"לכל מכשיר צמח, כיול וחיבור משלו. בחרו מכשיר ואז זהו צמח, כיילו ושלחו.",add:"הוספת מכשיר",sendAll:"שליחה לכל המחוברים",selected:"המכשיר הנבחר",label:"שם המכשיר (למשל: בזיליקום בחלון)",blink:"הבהוב הנורה",disconnect:"ניתוק",remove:"מחיקת המכשיר",noPlant:"עדיין לא נבחר צמח",defName:"מכשיר",pick:"בחירה",chosen:"נבחר",confirmRemove:"למחוק את המכשיר וההגדרות שלו?",noneConnected:"אין מכשירים מחוברים עם תוכנית השקיה.",sentAll:"אושרו: ",hw:"שם הלוח: ",noHw:"עדיין לא חובר ללוח",
+stateLabel:"מצב המכשיר:",state:{I:"לא צריך להשקות",P:"שואב מים",R:"מנוחה בין שאיבות",F:"תקלה, בדקו את המשאבה ושלחו שוב",S:"בדקו את חיבור החיישן"},
 busy:"מזהה...",noKey:"אין מפתח. הזינו מפתח או בחרו צמח מהרשימה.",notPlant:"לא זוהה צמח בתמונה. נסו תמונה אחרת.",aiErr:"הזיהוי נכשל: ",found:"זוהה. בדקו שהשם נכון לפני השליחה.",unsure:"הזיהוי לא בטוח. בדקו את השם, או בחרו מהרשימה.",
-connected:"מחובר",notConnected:"לא מחובר",gone:"החיבור נותק",connErr:"החיבור נכשל: ",unsupported:"הדפדפן הזה לא תומך בחיבור כזה.",sending:"שולח...",sent:"המכשיר אישר וקיבל את ההגדרות.",noAck:"המכשיר לא אישר. בדקו ש-main.py החדש רץ ונסו שוב.",rejected:"המכשיר דחה את הערכים.",invalid:"ערכים לא תקינים: DRY חייב להיות גדול מ-WET, זמן שאיבה 1 עד 15, המתנה 1 עד 600.",badCal:"בכיול, הערך ביבש חייב להיות גדול מהערך במים.",noLive:"אין עדיין קריאה מהחיישן.",copied:"הועתק",copyErr:"ההעתקה נכשלה. השתמשו בהורדה."},
+connected:"מחובר",notConnected:"לא מחובר",gone:"החיבור נותק",connErr:"החיבור נכשל: ",unsupported:"הדפדפן הזה לא תומך בחיבור כזה.",sending:"שולח...",sent:"המכשיר אישר וקיבל את ההגדרות.",noAck:"המכשיר לא אישר. בדקו ש-main.py החדש רץ ונסו שוב.",rejected:"המכשיר דחה את הערכים.",invalid:"ערכים לא תקינים: DRY חייב להיות גדול מ-WET, ON_MS בין 1000 ל-15000, REST_MS בין 1000 ל-600000.",badCal:"בכיול, הערך ביבש חייב להיות גדול מהערך במים.",noLive:"אין עדיין קריאה מהחיישן.",copied:"הועתק",copyErr:"ההעתקה נכשלה. השתמשו בהורדה."},
 en:{nHome:"Home",nIdentify:"Identify",nPlants:"Plant library",nWater:"Watering plan",nDevices:"My machines",nDevice:"Connect",nCode:"Code",nHardware:"Hardware and fixes",nHow:"How it works",nAbout:"About",
 hero:"A pot that knows when it is thirsty",intro:"Photograph your plant, get a watering plan, and send it to the device on the pot.",start:"Identify my plant",seeHow:"How it works",st1:"Photograph the plant or pick it from the library",st2:"Check the moisture range and pump time",st3:"Send it to the device over Bluetooth or USB",
 potNone:"Pick a plant to see its target range",potTarget:"Target",potNow:"Moisture now",
@@ -601,7 +630,7 @@ ble:"Connect Bluetooth",usb:"Connect USB",support:"Bluetooth: Chrome or Edge on 
 calTitle:"Calibrate the sensor",cal1:"Connect, hold the sensor dry in air and press \"Save as dry\"",cal2:"Put the sensor in water only up to the line, keeping the electronics dry",cal3:"Press \"Save as wet\"",dryRaw:"Dry value (0%)",wetRaw:"Water value (100%)",setDry:"Save as dry",setWet:"Save as wet",logTitle:"Communication log",
 codeHelp:"Once: save this file to the ESP32 as main.py using Thonny. After that, send settings from the site without uploading code again.",copy:"Copy",download:"Download main.py",
 hwLead:"An ESP32, an L298N driver, a small pump, a soil moisture sensor and an RGB LED.",hwNote:"Simplified diagram. Join the grounds of supply, L298N and ESP32, and remove the ENB jumper.",pins:"Pins",leds:"LED colors",fix:"Common problems",
-ledRows:[["Red","Pumping"],["Yellow","Waiting"],["Green","Target reached"],["Magenta","Fault: sensor, or 10 bursts without the soil getting wet"]],
+ledRows:[["Blue","Started, before the first reading"],["Red","Pumping"],["Yellow","Short rest between bursts"],["Green","No watering needed now"],["Magenta","Fault: sensor, error, or 10 bursts without the soil getting wet"]],
 trouble:[["Noise but no water","Probably air in the pump or tube. Submerge the inlet (the whole pump if submersible) and never run it dry."],["Weak flow","Check for a kinked tube, dirt in the inlet, and the impeller."],["Pump stops or the board resets","Measure pump voltage while running. The L298N drops about 2 V, and the supply must cover the pump current."],["Is the pump broken?","Connect it straight to a supply at its rated voltage. If still weak, the pump is the problem."],["The site cannot connect","Check main.py is running, Thonny is closed (for USB), and the browser is Chrome or Edge."]],
 howLead:"The sensor measures, the board decides, and the pump waters in small bursts.",
 explain:[["Two thresholds","Watering starts when moisture falls below the dry threshold and stops only at the wet one. This keeps the pump from flickering on and off."],["Burst, then wait","After each short burst the board waits for water to soak in before judging again."],["Noise filter","The board takes 7 readings and uses the median, so one odd reading does not matter."],["Safety","If 10 bursts do not wet the soil, or the sensor looks disconnected, the pump stops."],["The numbers","On our sensor a higher number means drier soil. Calibration turns it into a percentage."]],
@@ -609,8 +638,9 @@ simTitle:"Simulation",simHelp:"A sped up demo of the watering logic for the chos
 aboutLead:"A high school electronics and programming project: automatic watering that adapts to the plant.",
 about:[["Team","Yarin, Uri and teammates."],["Goal","Less guessing: each plant gets its own moisture range and the device keeps it there."],["Tools","ESP32 with MicroPython, a static site on GitHub Pages, and optional Gemini plant identification."],["Limits","Plant values are estimates, and anyone near a device can connect over Bluetooth."]],
 machine:"Selected machine",fleetLead:"Each machine has its own plant, calibration and connection. Select one, then identify a plant, calibrate and send.",add:"Add machine",sendAll:"Send to all connected",selected:"Selected machine",label:"Machine name (for example: basil by the window)",blink:"Blink its light",disconnect:"Disconnect",remove:"Delete machine",noPlant:"No plant chosen yet",defName:"Machine",pick:"Select",chosen:"Selected",confirmRemove:"Delete this machine and its settings?",noneConnected:"No connected machines with a watering plan.",sentAll:"Confirmed: ",hw:"Board name: ",noHw:"Not linked to a board yet",
+stateLabel:"Device state:",state:{I:"No watering needed",P:"Pumping",R:"Resting between bursts",F:"Fault, check the pump and send again",S:"Check the sensor wiring"},
 busy:"Identifying...",noKey:"No key. Enter one or pick a plant from the list.",notPlant:"No plant found in the photo. Try another.",aiErr:"Identification failed: ",found:"Identified. Check the name before sending.",unsure:"Not sure about this one. Check the name or pick from the list.",
-connected:"Connected",notConnected:"Not connected",gone:"Disconnected",connErr:"Connection failed: ",unsupported:"This browser does not support that connection.",sending:"Sending...",sent:"The device confirmed the new settings.",noAck:"No confirmation. Check the new main.py is running and try again.",rejected:"The device rejected the values.",invalid:"Invalid values: DRY must be above WET, pump time 1 to 15, wait 1 to 600.",badCal:"Calibration: the dry value must be higher than the water value.",noLive:"No sensor reading yet.",copied:"Copied",copyErr:"Copy failed. Use download."}
+connected:"Connected",notConnected:"Not connected",gone:"Disconnected",connErr:"Connection failed: ",unsupported:"This browser does not support that connection.",sending:"Sending...",sent:"The device confirmed the new settings.",noAck:"No confirmation. Check the new main.py is running and try again.",rejected:"The device rejected the values.",invalid:"Invalid values: DRY must be above WET, ON_MS 1000 to 15000, REST_MS 1000 to 600000.",badCal:"Calibration: the dry value must be higher than the water value.",noLive:"No sensor reading yet.",copied:"Copied",copyErr:"Copy failed. Use download."}
 };
 
 // Starting estimates, not measured data.
@@ -704,23 +734,23 @@ function compute(){
   const ml = plan.mlPerL * clamp(Number($("pot").value) || 1, .1, 20);
   $("dry").value = raw(plan.low);
   $("wet").value = raw(plan.high);
-  $("on").value = clamp(Math.round(ml / clamp(Number($("flow").value) || 20, 1, 200)), 1, 15);
-  $("rest").value = plan.rest;
+  $("on").value = 1000 * clamp(Math.round(ml / clamp(Number($("flow").value) || 20, 1, 200)), 1, 15);
+  $("rest").value = 1000 * plan.rest;
   show();
 }
 
 function settings(){
   if(["dry","wet","on","rest"].some(id => $(id).value === "")) return null;
   const c = {name:(plan ? plan.en : "custom").replace(/[^A-Za-z0-9 ]/g,"").slice(0,30) || "plant",
-             dry:num("dry"), wet:num("wet"), on:num("on"), rest:num("rest")};
-  return c.wet >= 0 && c.wet < c.dry && c.dry <= 4095 && c.on >= 1 && c.on <= 15 && c.rest >= 1 && c.rest <= 600 ? c : null;
+             dry:num("dry"), wet:num("wet"), on_ms:num("on"), rest_ms:num("rest")};
+  return c.wet >= 0 && c.wet < c.dry && c.dry <= 4095 && c.on_ms >= 1000 && c.on_ms <= 15000 && c.rest_ms >= 1000 && c.rest_ms <= 600000 ? c : null;
 }
 
 function firmware(){
   const c = settings();
   const src = $("fw").textContent;
   if(!c) return src;
-  const block = `# <CONFIG>\nPLANT_NAME = ${JSON.stringify(c.name)}\nDRY_THRESHOLD = ${c.dry}\nWET_THRESHOLD = ${c.wet}\nPUMP_ON_SECONDS = ${c.on}\nPUMP_REST_SECONDS = ${c.rest}\n# </CONFIG>`;
+  const block = `# <CONFIG>\nPLANT_NAME = ${JSON.stringify(c.name)}\nDRY_THRESHOLD = ${c.dry}\nWET_THRESHOLD = ${c.wet}\nON_MS = ${c.on_ms}\nREST_MS = ${c.rest_ms}\n# </CONFIG>`;
   return src.replace(/# <CONFIG>[\s\S]*?# <\/CONFIG>/, () => block);
 }
 
@@ -756,8 +786,8 @@ function show(){
   $("freq").textContent = plan ? (he() ? plan.freqHe : plan.freqEn) : t("potNone");
   $("care").textContent = plan?.light ? LIGHT[plan.light][he() ? 1 : 0] : "";
   $("vRange").textContent = plan ? `${plan.low}-${plan.high}%` : "-";
-  $("vOn").textContent = c ? `${c.on} ${t("sec")}` : "-";
-  $("vRest").textContent = c ? `${c.rest} ${t("sec")}` : "-";
+  $("vOn").textContent = c ? `${c.on_ms / 1000} ${t("sec")}` : "-";
+  $("vRest").textContent = c ? `${c.rest_ms / 1000} ${t("sec")}` : "-";
   $("vAdc").textContent = c ? `${c.dry} / ${c.wet}` : "-";
   $("code").textContent = firmware();
   $("send").disabled = !(c && rt.link);
@@ -766,6 +796,7 @@ function show(){
   $("conn").textContent = t(rt.link ? "connected" : "notConnected");
   $("live").textContent = rt.val ?? "-";
   $("log").textContent = rt.lines.join("\n");
+  showState(rt);
   switcher();
   $("simRun").textContent = t(sim.timer ? "pause" : "run");
   $("livePct").textContent = rt.val === null || pctOf(rt.val) === null ? "-" : pctOf(rt.val) + "%";
@@ -790,6 +821,7 @@ const simRange = () => target() || [35, 60];
 function simDraw(state){
   drawChart($("sim"), sim.data, simRange());
   $("simState").textContent = state ? `${t(state)} (${Math.round(sim.m)}%)` : "";
+  $("simLed").style.background = state ? LED[{pumping:"P", soaking:"R", drying:"I"}[state]] : LED.start;
 }
 function simTick(){
   if(page !== "how") return;
@@ -890,9 +922,18 @@ $("key").onchange = $("remember").onchange = saveKey;
 // ---- Several machines ----
 // Saved per machine. rt holds what exists only while the page is open.
 const FORM = ["dry","wet","on","rest"], NUMS = ["pot","flow","dryRaw","wetRaw"];
-const newRuntime = () => ({link:null, val:null, samples:[], lines:[], waiting:null});
+const newRuntime = () => ({link:null, val:null, state:null, samples:[], lines:[], waiting:null});
 function newDevice(extra){
   return {label:"", hw:null, plant:null, pot:1, flow:20, dryRaw:3200, wetRaw:1200, dry:"", wet:"", on:"", rest:"", ...extra, rt:newRuntime()};
+}
+// LED colors as the device code sets them
+const LED = {start:"#1767c9", I:"#22a447", P:"#d93025", R:"#e8c400", F:"#b4299e", S:"#b4299e"};
+function showState(rt){
+  const text = rt.state ? t("state")[rt.state] : "-";
+  document.querySelectorAll(".devstate").forEach(box => {
+    box.querySelector(".led").style.background = rt.state ? LED[rt.state] : "transparent";
+    box.querySelector("b").textContent = text;
+  });
 }
 let devices = [], active = 0, loading = false;
 const cur = () => devices[active];
@@ -952,7 +993,7 @@ function updateCards(){
     title.textContent = nameOf(dev);
     plant.textContent = dev.plant ? (he() ? dev.plant.he : dev.plant.en) : t("noPlant");
     big.textContent = pct === null ? "-" : pct + "%";
-    state.textContent = t(dev.rt.link ? "connected" : "notConnected");
+    state.textContent = dev.rt.link && dev.rt.state ? t("state")[dev.rt.state] : t(dev.rt.link ? "connected" : "notConnected");
     btn.textContent = t(i === active ? "chosen" : "pick");
     btn.className = i === active ? "" : "alt";
   });
@@ -964,9 +1005,12 @@ function onLine(dev, line){
   if(!line) return;
   const rt = dev.rt;
   rt.lines.push(line); if(rt.lines.length > 60) rt.lines.shift();
-  const m = line.match(/^(?:V:|ADC: )(\d+)/);
+  const m = line.match(/^(?:V:|ADC: )(\d+)(?:,([IPRFS]))?/);
   if(m){
     rt.val = Number(m[1]);
+    // Bluetooth sends a letter; USB sends the text the code prints
+    rt.state = m[2] || (line.includes("check sensor") ? "S" : line.includes("fault: True") ? "F"
+      : !line.includes("watering: True") ? "I" : line.includes("pump: ON") ? "P" : "R");
     rt.samples.push(rt.val); if(rt.samples.length > 120) rt.samples.shift();
   } else if(rt.waiting && (line === "OK" || line.startsWith("ERR"))) rt.waiting(line);
   if(dev === cur()){
@@ -974,6 +1018,7 @@ function onLine(dev, line){
     $("livePct").textContent = rt.val === null || pctOf(rt.val) === null ? "-" : pctOf(rt.val) + "%";
     $("log").textContent = rt.lines.join("\n");
     $("log").scrollTop = $("log").scrollHeight;
+    showState(rt);
     pots();
     drawChart($("chart"), rt.samples.map(v => pctOf(v)).filter(v => v !== null), target(), t("noData"));
   }
@@ -997,11 +1042,11 @@ function deviceFor(hw){
 
 async function closeLink(dev){
   const old = dev.rt.link;
-  dev.rt.link = null; dev.rt.val = null;
+  dev.rt.link = null; dev.rt.val = null; dev.rt.state = null;
   if(old) try{ await old.close(); }catch(e){}
 }
 function dropped(dev){
-  Object.assign(dev.rt, {link:null, val:null, samples:[]});
+  Object.assign(dev.rt, {link:null, val:null, state:null, samples:[]});
   say(`${nameOf(dev)}: ${t("gone")}`); fleet(); show();
 }
 async function attach(dev, conn){
@@ -1087,9 +1132,9 @@ async function sendTo(dev, c){
 }
 function settingsOf(dev){
   const c = {name:(dev.plant ? dev.plant.en : "custom").replace(/[^A-Za-z0-9 ]/g,"").slice(0,30) || "plant",
-             dry:Math.round(Number(dev.dry)), wet:Math.round(Number(dev.wet)), on:Math.round(Number(dev.on)), rest:Math.round(Number(dev.rest))};
+             dry:Math.round(Number(dev.dry)), wet:Math.round(Number(dev.wet)), on_ms:Math.round(Number(dev.on)), rest_ms:Math.round(Number(dev.rest))};
   const filled = FORM.every(id => dev[id] !== "");
-  return filled && c.wet >= 0 && c.wet < c.dry && c.dry <= 4095 && c.on >= 1 && c.on <= 15 && c.rest >= 1 && c.rest <= 600 ? c : null;
+  return filled && c.wet >= 0 && c.wet < c.dry && c.dry <= 4095 && c.on_ms >= 1000 && c.on_ms <= 15000 && c.rest_ms >= 1000 && c.rest_ms <= 600000 ? c : null;
 }
 
 $("send").onclick = async () => {
@@ -1134,6 +1179,7 @@ function restore(){
   try{
     const saved = JSON.parse(read("machines"));
     devices = saved.devices.map(d => newDevice(d));
+    devices.forEach(d => ["on","rest"].forEach(k => { if(d[k] !== "" && Number(d[k]) < 1000) d[k] = String(d[k] * 1000); }));
     active = devices[saved.active] ? saved.active : 0;
   }catch(e){}
   if(!devices.length){
